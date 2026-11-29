@@ -67,6 +67,9 @@
 #include "w_wad.h"
 #include "z_zone.h"
 
+// [Nugget]
+#include "g_umapinfo.h"
+
 // [Nugget] CVARs
 boolean comp_keynoway;
 
@@ -1100,6 +1103,79 @@ boolean P_IsExitLine(line_t *line)
          special == 2069 || special == 2070 ||
          special == 2071 || special == 2072 ||
          special == 2073 || special == 2074;
+}
+
+// [Nugget]
+boolean P_MapHasMultipleExits(void)
+{
+  boolean have_normal_exit = false,
+          have_secret_exit = false;
+
+  for (int i = 0;  i < numlines;  i++)
+  {
+    line_t *const line = lines + i;
+
+    if (P_IsExitLine(line))
+    {
+      switch (line->special)
+      {
+        case 51:
+        case 124:
+        case 198:
+        case 2072:
+        case 2073:
+        case 2074:
+          have_secret_exit = true;
+          break;
+
+        default:
+          have_normal_exit = true;
+          break;
+      }
+
+      if (have_normal_exit && have_secret_exit) { break; } // Exit loop early
+    }
+
+    // Check sectors for death exits
+    for (int j = 0;  j < 2;  j++)
+    {
+      sector_t *const sector = j ? line->backsector : line->frontsector;
+
+      if (sector && P_IsDeathExit(sector))
+      {
+        if ((sector->special & DEATH_MASK) && (sector->special & DAMAGE_MASK) == DAMAGE_MASK)
+        {
+          have_secret_exit = true;
+        }
+        else { have_normal_exit = true; }
+      }
+    }
+
+    if (have_normal_exit && have_secret_exit) { break; } // Exit loop early
+  }
+
+  if (have_normal_exit && have_secret_exit)
+  {
+    // Identical exits don't count: while they might yield different outcomes
+    // (e.g. normal exit is a death exit, secret exit isn't),
+    // what matters to us is whether they lead to different maps
+    if (gamemapinfo)
+    {
+      int nextmap = -1, nextsecret = -1;
+
+      if (gamemapinfo->nextmap[0])
+      { G_ValidateMapName(gamemapinfo->nextmap, NULL, &nextmap); }
+
+      if (gamemapinfo->nextsecret[0])
+      { G_ValidateMapName(gamemapinfo->nextsecret, NULL, &nextsecret); }
+
+      if (nextmap == nextsecret) { return false; }
+    }
+
+    return true;
+  }
+
+  return false;
 }
 
 boolean P_IsTeleportLine(line_t *line)

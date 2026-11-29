@@ -180,7 +180,8 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
   - Dedicated toggle button
 - **_Sound only_ option for "secret revealed" message**
 - **Show Save Messages** setting (CFG-only: `show_save_messages`)
-- **_Milestone-Completion Announcements_** setting, to report completion of milestones (e.g. all items acquired)
+- **_Announce Multiple Exits_** setting, to announce if the current map's exits can take you to different maps
+- **_Announce Milestones_** setting, to report completion of milestones (e.g. all items acquired)
   - Each announcement can be toggled through the CFG-only `announce_milestone_#` CVARs
 - **_Message Fadeout_** setting
 - **_Message Flash_** setting

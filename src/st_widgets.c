@@ -82,6 +82,7 @@ static int hudcolor_secrets;
 static int hudcolor_ms_incomp;
 static int hudcolor_ms_comp;
 
+static boolean hud_announce_exits;
 boolean announce_milestones;
 boolean announce_milestone_kills;
 boolean announce_milestone_items;
@@ -427,6 +428,10 @@ static void UpdateMessage(sbe_widget_t *widget, player_t *player)
 static char announce_string[HU_MAXLINELENGTH], author_string[HU_MAXLINELENGTH];
 static int announce_duration_left;
 
+// [Nugget]
+static boolean announce_exit_pending = false,
+               announcing_exit = false;
+
 static void UpdateAnnounceMessage(sbe_widget_t *widget, player_t *player)
 {
     static enum
@@ -439,12 +444,22 @@ static void UpdateAnnounceMessage(sbe_widget_t *widget, player_t *player)
     ST_ClearLines(widget);
 
     if ((state == announce_secret && !hud_secret_message && !announce_milestones) // [Nugget]
-        || (state == announce_map && !hud_map_announce))
+        || (state == announce_map && !hud_map_announce && !hud_announce_exits)) // [Nugget]
     {
         return;
     }
 
     static char string[HU_MAXLINELENGTH];
+
+    // [Nugget]
+    if (announce_exit_pending)
+    {
+        announce_exit_pending = false;
+        announcing_exit = true;
+
+        announce_duration_left = widget->duration;
+        string[0] = '\0';
+    }
 
     if (announce_string[0])
     {
@@ -461,16 +476,35 @@ static void UpdateAnnounceMessage(sbe_widget_t *widget, player_t *player)
         M_snprintf(string, sizeof(string), GOLD_S "%s" ORIG_S,
             player->secretmessage);
         player->secretmessage = NULL;
+
+        // [Nugget]
+        announcing_exit = false;
     }
 
     if (announce_duration_left > 0)
     {
-        ST_AddLine(widget, string);
+        // [Nugget] Check non-empty
+        if (string[0])
+        {
+            ST_AddLine(widget, string);
+        }
+
         if (author_string[0])
         {
             ST_AddLine(widget, author_string);
         }
         --announce_duration_left;
+
+        // [Nugget]
+        if (announcing_exit)
+        {
+            ST_AddLine(
+                widget,
+                hud_map_announce
+                ? GOLD_S "[Has multiple exits]" ORIG_S
+                : GOLD_S "[Map has multiple exits]" ORIG_S
+            );
+        }
 
         // [Nugget] Message fadeout
         for (int i = 0;  i < array_size(widget->lines);  i++)
@@ -905,6 +939,13 @@ void ST_ResetTitle(void)
             M_StringCopy(announce_string, string, sizeof(announce_string));
         }
     }
+
+    // [Nugget] --------------------------------------------------------------
+
+    announcing_exit = false;
+
+    if (hud_announce_exits && P_MapHasMultipleExits())
+    { announce_exit_pending = true; }
 }
 
 static void UpdateTitle(sbe_widget_t *widget)
@@ -1820,6 +1861,11 @@ void ST_BindHUDVariables(void)
 
   M_BindBool("hud_map_announce", &hud_map_announce, NULL,
             false, ss_stat, wad_no, "Announce map titles");
+
+  // [Nugget]
+  M_BindBool("hud_announce_exits", &hud_announce_exits, NULL,
+            false, ss_stat, wad_yes,
+            "Announce if the current map has multiple exits");
 
   // [Nugget] Announce milestone completion /---------------------------------
 

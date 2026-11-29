@@ -37,7 +37,7 @@ Although the new code has been written with the intention of not breaking demo c
 - Button to **_Teleport to automap pointer_**
 - **_Freecam_**
 - **_Flip Levels_** setting
-- **_Milestone-Completion Announcements_** setting
+- **_Announce Milestones_** setting
 - **_Bobbing Style_** setting
 - **_Night-Vision Visor Effect_** setting
 - **_Auto Save Interval_** setting, for periodic auto saves
