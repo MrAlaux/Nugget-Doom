@@ -944,7 +944,7 @@ void ST_ResetTitle(void)
 
     announcing_exit = false;
 
-    if (hud_announce_exits && P_MapHasMultipleExits())
+    if (hud_announce_exits && P_MapHasMultipleExits() && leveltime == 0)
     { announce_exit_pending = true; }
 }
 
