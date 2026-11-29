@@ -2345,13 +2345,12 @@ static setup_menu_t stat_settings4[] = {
     {"Announce Map Titles",  S_ONOFF, H_X, M_SPC, {"hud_map_announce"}},
 
     // [Nugget]
+    {"Announce Multiple Exits", S_ONOFF, H_X, M_SPC, {"hud_announce_exits"}},
     {"Announce Milestones", S_ONOFF, H_X, M_SPC, {"announce_milestones"}},
 
     {"Show Toggle Messages", S_ONOFF, H_X, M_SPC, {"show_toggle_messages"}},
     {"Show Pickup Messages", S_ONOFF, H_X, M_SPC, {"show_pickup_messages"}},
     {"Show Obituaries",      S_ONOFF, H_X, M_SPC, {"show_obituary_messages"}},
-
-    MI_GAP, // [Nugget]
 
     {"Center Messages",      S_ONOFF, H_X, M_SPC, {"message_centered"}},
     {"Colorize Messages",    S_ONOFF, H_X, M_SPC, {"message_colorized"}},

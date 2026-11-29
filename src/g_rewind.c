@@ -135,6 +135,12 @@ static keyframe_t *Pop(void)
     return keyframe;
 }
 
+// [Nugget]
+static keyframe_t *Peek(void)
+{
+    return IsEmpty() ? NULL : queue.top->keyframe;
+}
+
 void G_SaveAutoKeyframe(void)
 {
     if (!rewind_auto)
@@ -244,29 +250,30 @@ void G_LoadAutoKeyframe(void)
         }
     }
 
-    keyframe_t* keyframe = Pop();
+    // [Nugget] Delete current keyframe only if we quickly rewind twice
+
+    static int last_rewind_time = 0;
+
+    // Don't delete the first keyframe.
+    if (queue.count > 1 && time - last_rewind_time < 600)
+    {
+        keyframe_t *const keyframe = Pop();
+
+        if (keyframe) { P_FreeKeyframe(keyframe); }
+    }
+
+    last_rewind_time = time;
+
+    keyframe_t* keyframe = Peek(); // [Nugget] Peek instead
     if (keyframe)
     {
-        // [Nugget] Delete current keyframe only if we quickly rewind twice
-        static int last_rewind_time = 0;
-
         if (keyframe->episode != gameepisode || keyframe->map != gamemap)
         {
             G_SimplifiedInitNew(keyframe->episode, keyframe->map);
             P_UnArchiveDirtyArrays(keyframe->episode, keyframe->map);
         }
         P_LoadKeyframe(keyframe);
-        displaymsg("Restored key frame %i", queue.count); // [Nugget] Show index
-
-        if (IsEmpty() // Don't delete the first keyframe.
-            || time - last_rewind_time >= 600) // [Nugget]
-        {
-            Push(keyframe);
-        }
-        else
-        {
-            P_FreeKeyframe(keyframe);
-        }
+        displaymsg("Restored key frame %i", queue.count - 1); // [Nugget] Show index
 
         G_ClearInput();
         if (!freelook)
@@ -289,8 +296,6 @@ void G_LoadAutoKeyframe(void)
 
         // Animated health/armor counts
         ST_Start();
-
-        last_rewind_time = time;
     }
 }
 

@@ -855,6 +855,9 @@ boolean P_IsDeathExit(struct sector_s *sec);
 
 boolean P_IsExitLine(struct line_s * line);
 
+// [Nugget]
+boolean P_MapHasMultipleExits(void);
+
 boolean P_IsTeleportLine(struct line_s *line);
 
 boolean P_IsSecret(struct sector_s *sec);

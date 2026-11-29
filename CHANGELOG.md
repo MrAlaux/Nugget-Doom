@@ -2,6 +2,7 @@
 
 - Support for **square-pixel resolutions**, e.g. 1920x1080 instead of 1920x900
 - Support for **aspect ratios below 4:3**, e.g. 5:4
+- **_Announce Multiple Exits_** setting, to announce if the current map's exits can take you to different maps
 - **`IDDWT` cheat** to find a weapon in the automap
 - Setting to make **screen-darkening effects fade in**, enabled by default
 - Developer cheats to disable rendering of certain elements
@@ -24,6 +25,7 @@
 - **Crash when assigning brightmaps to states**
 - **Crash when loading voxels for renamed sprites**
 - **Freecam movement malfunctioning at low FPS**
+- **Latest keyframe being restored twice when rewinding**
 - **_Tag Finder_ cross marks changing size upon dynamic resolution changes**
 - **Rock background and _Melt_ wipe being distorted when draw-to-texture were enabled**
 - **Crash when taking screenshots with draw-to-texture enabled**

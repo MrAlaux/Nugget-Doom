@@ -175,7 +175,6 @@ static void UpdateNughudOn(void)
   st_nughud = automap_off && screenblocks == nughud_screenblocks;
 }
 
-static sbaralignment_t NughudConvertAlignment(int wide, int align);
 static void DrawNughudGraphics(void);
 static void AddNughudToSbarDef(void);
 
@@ -3773,7 +3772,7 @@ static boolean NughudAddToStack(
 
   for (int i = 0;  i < NUMSQWIDGETS;  i++)
   {
-    widgetpair_t *pair = &nughud_stackqueues[stack - 1].pairs[i];
+    widgetpair_t *const pair = &nughud_stackqueues[stack - 1].pairs[i];
 
     if (!pair->ntl)
     {
