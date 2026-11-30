@@ -339,7 +339,8 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
 - **Improved palettization of true-color PNG graphics**
 - **Customizable darkening level for dark menu background and Automap overlay**
   (CFG-only: `menu_backdrop_darkening` and `automap_overlay_darkening`) [i.b. Cherry Doom]
-- Setting to make **screen-darkening effects fade in** (CFG-only: `smooth_darkening`)
+- **Screen-darkening effects fade in**
+  - Can be disabled through the CFG-only `smooth_darkening` CVAR
 - Toggle to **disable the Killough-face easter egg** (CFG-only: `no_killough_face`)
 - Toggle to **allow chat in singleplayer** (CFG-only: `sp_chat`)
 - Toggle to **use palette colors exactly when gamma correction is disabled** (CFG-only: `gamma_off_fix`)

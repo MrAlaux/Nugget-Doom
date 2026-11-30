@@ -749,7 +749,8 @@ picked_up: // [Nugget]
 // Extra Gibbing -------------------------------------------------------------
 
 boolean extra_gibbing_on;
-boolean extra_gibbing[NUMEXGIBS];
+int extra_gibbing_chance;
+boolean extra_gibbing[NUM_EXGIBS];
 
 static boolean P_NuggetForceGibbing(
   const mobj_t *const source,
@@ -764,6 +765,12 @@ static boolean P_NuggetForceGibbing(
   if (gibbers) { return true; }
 
   if (!extra_gibbing_on || !source) { return false; }
+
+  if (extra_gibbing_chance < 100)
+  {
+    if (Woof_Random() * 100 / 255 > extra_gibbing_chance)
+    { return false; }
+  }
 
   if (extra_gibbing[EXGIB_PROJ]
       && inflictor && inflictor->flags & MF_MISSILE

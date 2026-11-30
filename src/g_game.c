@@ -6534,36 +6534,41 @@ void G_BindEnemVariables(void)
              "Enable extra gibbing in general (affected by CVARs below)");
 
   // (CFG-only)
+  M_BindNum("extra_gibbing_chance", &extra_gibbing_chance, NULL,
+            100, 0, 100, ss_none, wad_yes,
+            "Chance for gibbing to be forced");
+
+  // (CFG-only)
   M_BindBool("extra_gibbing_fist", &extra_gibbing[EXGIB_FIST], NULL,
              true, ss_none, wad_yes,
-             "Extra gibbing for Berserk Fist and similar MBF21 attacks");
+             "Force gibbing for Berserk Fist and similar MBF21 attacks");
 
   // (CFG-only)
   M_BindBool("extra_gibbing_csaw", &extra_gibbing[EXGIB_CSAW], NULL,
              true, ss_none, wad_yes,
-             "Extra gibbing for Chainsaw");
+             "Force gibbing for Chainsaw");
 
   // (CFG-only)
   M_BindBool("extra_gibbing_ssg", &extra_gibbing[EXGIB_SSG], NULL,
              true, ss_none, wad_yes,
-             "Extra gibbing for SSG and similar MBF21 attacks");
+             "Force gibbing for SSG and similar MBF21 attacks");
 
   // (CFG-only)
   M_BindBool("extra_gibbing_bfg", &extra_gibbing[EXGIB_BFG], NULL,
              true, ss_none, wad_yes,
-             "Extra gibbing for BFG tracers");
+             "Force gibbing for BFG tracers");
 
   // (CFG-only)
   M_BindBool("extra_gibbing_proj", &extra_gibbing[EXGIB_PROJ], NULL,
              true, ss_none, wad_yes,
-             "Extra gibbing for projectiles dealing 20+ base damage");
+             "Force gibbing for projectiles dealing 20+ base damage");
 
   M_BindBool("bloodier_gibbing", &bloodier_gibbing, NULL,
              false, ss_enem, wad_yes,
              "Bloodier gibbing");
 
   // (CFG-only)
-  M_BindNum("bloodier_gibbing_splats", &bloodier_gibbing_splats, &bloodier_gibbing_splats,
+  M_BindNum("bloodier_gibbing_splats", &bloodier_gibbing_splats, NULL,
             40, 10, 256, ss_none, wad_yes,
             "Max. number of bloodier-gibbing splats");
 

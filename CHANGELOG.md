@@ -4,7 +4,8 @@
 - Support for **aspect ratios below 4:3**, e.g. 5:4
 - **_Announce Multiple Exits_** setting, to announce if the current map's exits can take you to different maps
 - **`IDDWT` cheat** to find a weapon in the automap
-- Setting to make **screen-darkening effects fade in**, enabled by default
+- **Screen-darkening effects now fade in**
+- Setting of **chance for _Extra Gibbing_ to force gibbing**
 - Developer cheats to disable rendering of certain elements
 
 ## Changes
