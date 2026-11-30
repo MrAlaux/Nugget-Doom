@@ -306,7 +306,6 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
   - Health-based player-pain sounds: `DSPPAI25`, `DSPPAI50`, `DSPPAI75`, `DSPPA100` [i.b. ZDoom]
   - Slow motion: `DSNGSLON`, `DSNGSLOF`
   - Milestone-completion announcements: `DSMILEST`
-- The **Chaingun and Chaingunner can be given a custom sound effect** by providing a  sound effect lump
 - The _Fancy Cast_'s custom-background option requires an optional `NGCASTBG` graphic
 - Many of Nugget's settings are settable through the `OPTIONS` lump: they are marked accordingly in the config file
 
