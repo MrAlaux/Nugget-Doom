@@ -28,20 +28,21 @@ struct mobj_s;
 
 // [Nugget] CVARs /-----------------------------------------------------------
 
-extern boolean manual_pickup;
-extern boolean switch_on_pickup;
-extern boolean extra_gibbing_on;
-
 enum {
   EXGIB_FIST,
   EXGIB_CSAW,
   EXGIB_SSG,
   EXGIB_BFG,
   EXGIB_PROJ,
-  
-  NUMEXGIBS
-}; extern boolean extra_gibbing[NUMEXGIBS];
 
+  NUM_EXGIBS
+};
+
+extern boolean manual_pickup;
+extern boolean switch_on_pickup;
+extern boolean extra_gibbing_on;
+extern int extra_gibbing_chance;
+extern boolean extra_gibbing[NUM_EXGIBS];
 extern boolean bloodier_gibbing;
 extern int bloodier_gibbing_splats;
 extern boolean tossdrop;

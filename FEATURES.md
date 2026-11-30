@@ -46,7 +46,8 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Stretch viewport to fit window** setting (CFG-only: `stretch_to_fit`) [i.b. and partially p.f. Crispy Doom; i.b. ZDoom]
 - **Set _Air Absorption_ and _Doppler Effect_ to 5 by default**
 - **_Bounded Voxel Rendering_** setting, to draw each voxel as a rectangular sprite
-- **FOV-based sky stretching** setting (CFG-only: `fov_stretchsky`)
+- **FOV-based sky stretching**
+  - Can be disabled through the CFG-only `fov_stretchsky` CVAR
 - **Tweaked _Stretch Short Skies_ algorithm**
 - **_Sky Projection_** setting, featuring **_Cylindrical_ projection**
 - **_Black Fade_ screen wipe**
@@ -115,7 +116,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Percentage of variable sound pitch** setting (CFG-only: `pitched_sounds_range`)
 - **_Sound Hearing Distance_** selection, to optionally double the distance at which sound effects become audible
 - **_One-Key Quick Save/Load_** setting, to skip the confirmation prompt
-- **_Auto Save Interval_** setting, for periodic auto saves
+- **_Auto Save Interval_** setting, for periodic auto saves (enabled by default)
 - Toggle for **_Weapon Flash Lighting_** [p.f. Crispy Doom]
 - Toggle for **_Weapon Flash Sprite_** [p.f. Crispy Doom]
 - Toggle for **_Invulnerability Colormap_** [p.f. Crispy Doom]
@@ -130,9 +131,6 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
   - Raised max. _Rewind Interval_ to 600 seconds
   - Raised max. _Rewind Depth_ to 3000 key frames
   - Raised max. _Rewind Timeout_ to 50 milliseconds
-- **Fixed bullet puffs not spawning when firing at planes far away from lines**
-- **Fixed bullet puffs not spawning when "hitting" the sky behind a line if said sky were the ceiling of the line's front sector**
-- **Made blood-colored entities transfer their color to `A_SpawnObject` spawnees**
 
 ## Weapons
 
@@ -148,10 +146,10 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **_Allow [Weapon] Switch Interruption_** setting
 - **_Prev/Next Skip Ammoless Weapons_** setting, to make the previous/next-weapon buttons skip weapons with insufficient ammo
 - **_Horizontal_ Weapon Centering** setting [i.b. DSDA-Doom]
-- **Always Bob** setting (CFG-only: `always_bob`)
-  - This setting forces the weapon to bob in every tic of its ready state,
-    whether or not the `A_WeaponReady` action is called in said tic,
+- **Weapon bobs every tic**
+  - The weapon bobs in every tic of its ready state, whether or not the `A_WeaponReady` action is called in said tic,
     fixing choppy bobbing for weapons like the chainsaw
+  - Can be disabled through the CFG-only `always_bob` CVAR
 - **_Bobbing Style_** setting [p.f. Zandronum]
 - **_Weapon Bob Speed_** setting
 - **_Bob While Switching_** setting
@@ -159,16 +157,15 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **_Weapon Squat Upon Landing_** setting [p.f. Crispy Doom]
 - **_Translucent [Weapon] When Invisible_** setting
 - **_Force Weapon Carousel_** setting
-- **Weapon Carousel fadeout** setting (CFG-only: `carousel_fadeout`)
+- **Weapon Carousel fadeout**
+  - Can be disabled through the CFG-only `carousel_fadeout` CVAR
 - **_[Weapon] Flash Opacity_** setting [i.b. Crispy Doom]
-- **Support for weapon voxel models**
 - **"Correct" first-person-sprite centering** setting (CFG-only: `sx_fix`)
   - In vanilla Doom, weapon sprites are centered with an offset of one unit to the right;
     this setting changes that
 
 ## Status Bar/HUD
 
-- **NUGHUD**, an alternative lump for HUD customization (see `docs/nughud.md`)
 - **Fine-tunable _HUD Anchoring_**
 - **Crosshair:**
   - Opacity setting
@@ -190,7 +187,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
   - The CFG-only `hud_msg_total_lines` CVAR determines how many messages will be shown during message review;
     if lesser than `hud_msg_lines`, that will be used instead
 - **_Group Repeated Messages_** setting [i.b. Doom Retro]
-- **_(Chat) Message Duration_** settings
+- **_Message Duration_** settings
 - **_Show Powerup Timers_** setting
   - The CFG-only `hud_power_timers_notime` CVAR can be enabled to show only the powerup names/icons
 - **_Blink Missing Keys_** setting [partially p.f. Crispy Doom]
@@ -203,15 +200,12 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
   - _Key-Pickup Timer_ [i.b. Crispy Doom].
 - **Extended HUD color customization**
 - **Armor count is colored gray only when in God Mode** when _Colored Numbers_ are enabled
-- **Support for Berserk (`STBERSRK`) and Infinite Ammo (`STINFNTY`) icons**
-- **Support for HUD icons**:
-  - Level-stats widget: `HUDKILLS`, `HUDITEMS`, `HUDSCRTS`
-  - Powerup-timers widget: `HUDINVIS`, `HUDINVUL`, `HUDLIGHT`, `HUDSUIT`
 
 ## Automap
 
-- **Toggle minimap by quickly pressing the automap button twice** (CFG-only: `minimap_double_press`)
-  - This is disabled if a dedicated minimap button is set
+- **Toggle minimap by quickly pressing the automap button twice**
+  - Can be disabled through the CFG-only `minimap_double_press` CVAR
+  - This is also disabled if a dedicated minimap button is set
 - Button to **_Highlight Points of Interest_**; marks and keyed lines (default: <kbd>B</kbd>)
 - **_Tag Finder_** button [p.f. PrBoomX]
   - Position the automap pointer over a sector and press this button
@@ -287,6 +281,32 @@ All of these are CFG-only, so their CVAR names are included.
 
 For a complete list with more details, see the _New Nugget Doom cheats_ section of `docs/cheats.md`.
 
+## Modding
+
+- **Support for high-resolution sprites between `HI_START`/`HI_END` markers**
+- **Support for the DeHackEd thing `Scale` property**, as featured in ZDoom and derivatives
+  - Does not work with voxel models
+- **Support for weapon voxel models**
+- **NUGHUD**, an alternative lump for HUD customization (see `docs/nughud.md`)
+- **Support for Berserk (`STBERSRK`) and Infinite Ammo (`STINFNTY`) icons**
+- **Support for HUD icons**:
+  - Level-stats widget: `HUDKILLS`, `HUDITEMS`, `HUDSCRTS`
+  - Powerup-timers widget: `HUDINVIS`, `HUDINVUL`, `HUDLIGHT`, `HUDSUIT`
+- **Support for lowercase characters in console font** (CFG-only: `hud_menu_allow_lowercase`)
+- **Support for optional sounds:** [partially p.f. Crispy Doom]
+  - Exclusive chaingun sound: `DSCHGUN`
+    - Not used in HacX, since it provides an incongruous lump for the sound
+  - Jumping: `DSPLJUMP`
+  - Landing: `DSPLLAND`
+  - Key-locked door: `DSLOCKED`
+  - Key pickup: `DSKEYUP`
+  - Key blinking on HUD: `DSKEYBNK`
+  - Health-based player-pain sounds: `DSPPAI25`, `DSPPAI50`, `DSPPAI75`, `DSPPA100` [i.b. ZDoom]
+  - Slow motion: `DSNGSLON`, `DSNGSLOF`
+  - Milestone-completion announcements: `DSMILEST`
+- The _Fancy Cast_'s custom-background option requires an optional `NGCASTBG` graphic
+- Many of Nugget's settings are settable through the `OPTIONS` lump: they are marked accordingly in the config file
+
 ## Miscellaneous
 
 - **Extended custom skill**:
@@ -296,10 +316,6 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
   - _Slow Spawn-Cube Spitter_ setting
   - _Restart [Current] Level_ options
   - Settings are saved in the config file
-  - Its menu item uses the `M_CSTSKL` graphic if found
-- **Support for high-resolution sprites between `HI_START`/`HI_END` markers**
-- **Support for the DeHackEd thing `Scale` property**, as featured in ZDoom and derivatives
-  - Does not work with voxel models
 - Setting to **draw to SDL texture directly** (CFG-only: `draw_to_texture`)
   - Enabling this might improve performance, especially with true-color rendering,
     but break screen wipes and HOMs in levels
@@ -317,23 +333,12 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
   - _Turn_ buttons to rotate
   - _Run_ button to gib
   - _Strafe_ buttons to skip
-  - Press `0` to toggle fancy mode
-    - The custom-background option requires an optional `NGCASTBG` graphic
-- **Support for optional sounds:** [partially p.f. Crispy Doom]
-  - Jumping: `DSPLJUMP`
-  - Landing: `DSPLLAND`
-  - Key-locked door: `DSLOCKED`
-  - Key pickup: `DSKEYUP`
-  - Key blinking on HUD: `DSKEYBNK`
-  - Health-based player-pain sounds: `DSPPAI25`, `DSPPAI50`, `DSPPAI75`, `DSPPA100` [i.b. ZDoom]
-  - Slow motion: `DSNGSLON`, `DSNGSLOF`
-  - Milestone-completion announcements: `DSMILEST`
-- **Support for lowercase characters in console font** (CFG-only: `hud_menu_allow_lowercase`)
+  - Press `0` to toggle the _Fancy Cast_
+- **Improved palettization of true-color PNG graphics**
 - **Customizable darkening level for dark menu background and Automap overlay**
   (CFG-only: `menu_backdrop_darkening` and `automap_overlay_darkening`) [i.b. Cherry Doom]
-- Setting to make **screen-darkening effects fade in** (CFG-only: `smooth_darkening`)
-- The **Chaingun and Chaingunner can be given a custom sound effect** by providing a `DSCHGUN` sound effect lump
-  - This does not apply to HacX, as it provides a dummy, incongruous lump for the sound
+- **Screen-darkening effects fade in**
+  - Can be disabled through the CFG-only `smooth_darkening` CVAR
 - Toggle to **disable the Killough-face easter egg** (CFG-only: `no_killough_face`)
 - Toggle to **allow chat in singleplayer** (CFG-only: `sp_chat`)
 - Toggle to **use palette colors exactly when gamma correction is disabled** (CFG-only: `gamma_off_fix`)
@@ -344,6 +349,9 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
 - **FPS-counter update time** setting (CFG-only: `fps_counter_update_time`)
 - **Customizable pronouns for obituaries** (CFG-only: `pronouns`)
 - **Fixed voxels overriding sprites regardless of load order**
+- **Fixed bullet puffs not spawning when firing at planes far away from lines**
+- **Fixed bullet puffs not spawning when "hitting" the sky behind a line if said sky were the ceiling of the line's front sector**
+- **Made blood-colored entities transfer their color to `A_SpawnObject` spawnees**
 - Made `force_flip_pan` affect the _OpenAL 3D_ sound module [by _ceski_]
 - Restored menu items for various Woof! settings
 - Restored `-cdrom` command-line parameter

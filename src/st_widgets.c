@@ -942,7 +942,7 @@ void ST_ResetTitle(void)
 
     // [Nugget] --------------------------------------------------------------
 
-    announcing_exit = false;
+    announcing_exit = announce_exit_pending = false;
 
     if (hud_announce_exits && P_MapHasMultipleExits() && leveltime == 0)
     { announce_exit_pending = true; }
