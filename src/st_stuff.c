@@ -1539,6 +1539,9 @@ static void UpdateElem(sbarelem_t *elem, player_t *player)
                     if (line->string[0])
                     {
                         height += widget->font->maxheight;
+
+                        // [Nugget]
+                        height += line->ygap;
                     }
                 }
                 elem->width = width;
