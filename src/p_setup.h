@@ -62,9 +62,23 @@ void P_SidedefInit(side_t * const sidedef);
 void P_LinedefInit(line_t * const linedef);
 void P_ProcessSideDefs(side_t *side, int i, char *bottomtexture, char *midtexture, char *toptexture);
 
-// [Nugget]
+// [Nugget] ------------------------------------------------------------------
+
 extern boolean src_ain;
 void P_InitFakeContrast(void);
+
+typedef struct trivertex_s
+{
+  fixed_t x, y;
+} trivertex_t;
+
+typedef struct sstriangle_s
+{
+  trivertex_t v[3];
+} sstriangle_t;
+
+extern sstriangle_t **sstriangles;
+extern int num_sstriangles;
 
 #endif
 

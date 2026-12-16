@@ -3318,6 +3318,8 @@ static void AM_drawCrosshair(int color)
   }
 }
 
+static void AM_drawTriangles(void);
+
 //
 // AM_Drawer()
 //
@@ -3383,6 +3385,9 @@ void AM_Drawer(void)
         return;
     }
 
+    // [Nugget] Textured automap
+    AM_drawTriangles();
+
     if (automap_grid) // killough 2/28/98: change var name
     {
         AM_drawGrid(cur_mapcolor_grid); // jff 1/7/98 grid default color
@@ -3396,6 +3401,233 @@ void AM_Drawer(void)
     AM_drawCrosshair(cur_mapcolor_hair); // jff 1/7/98 default crosshair color
     AM_drawMarks();
 }
+
+// [Nugget] Textured automap /------------------------------------------------
+
+static void DrawTriangle(
+  const sstriangle_t *triangle,
+  const byte *const flat,
+  const int lightlevel,
+  const int tint
+);
+
+static void DrawTriangleSpan(
+  const int y,
+  const fixed_t x1,
+  const fixed_t x2,
+  const byte *const flat,
+  const lighttable32_t *const colormap
+);
+
+static int64_t texmap_origin_x, texmap_origin_y;
+static fixed_t texmap_scale_x, texmap_scale_y;
+static int texmap_maxlightz;
+
+static int colorcounter = 0;
+
+static void AM_drawTriangles(void)
+{
+  if (!truecolor_rendering) return;
+
+  mpoint_t origin = {0,0};
+  AM_transformPoint(&origin);
+
+  texmap_origin_x = -CXMTOF(origin.x),
+  texmap_origin_y = CYMTOF(origin.y);
+
+  texmap_scale_x = texmap_scale_y = scale_ftom << FRACTOMAPBITS;
+
+  if (ADJUST_ASPECT_RATIO)
+  { texmap_scale_y = texmap_scale_y * 6/5; }
+
+  texmap_maxlightz = MAXLIGHTZ/32;
+
+  colorcounter = 1;
+
+  for (int i = 0;  i < num_sstriangles;  i++)
+  {
+    if (!sstriangles[i]) { continue; }
+
+    const sector_t *const sector = subsectors[i].sector;
+
+    const byte *const flat =
+      V_CacheFlatNum(firstflat + flattranslation[sector->floorpic], PU_STATIC);
+
+    int lightlevel =
+      (sector->floorlightsec >= 0)
+      ? sectors[sector->floorlightsec].lightlevel
+      : sector->lightlevel;
+
+    lightlevel = (lightlevel >> LIGHTSEGSHIFT) + extralight;
+    lightlevel = CLAMP(lightlevel, 0, LIGHTLEVELS - 1);
+
+    const int tint =
+      (sector->tintfloor >= 0)
+      ? sector->tintfloor
+      : (sector->floorlightsec >= 0)
+        ? sectors[sector->floorlightsec].tint
+        : sector->tint;
+
+    const size_t num_triangles = array_size(sstriangles[i]);
+
+    for (int j = 0;  j < num_triangles;  j++)
+    { DrawTriangle(sstriangles[i] + j, flat, lightlevel, tint); }
+  }
+}
+
+static int SortTriangleVertices(const void *_a, const void *_b)
+{
+  const mpoint_t *a = _a,  *b = _b;
+
+  return b->y - a->y;
+}
+
+static void DrawTriangle(
+  const sstriangle_t *const triangle,
+  const byte *const flat,
+  const int lightlevel,
+  const int tint
+) {
+  if (++colorcounter >= 7) colorcounter = 1;
+
+  const lighttable32_t *const colormap =
+    ((tint >= 0) ? colormaps32[tint] : fullcolormap32)
+    + zlightoffset[lightlevel][texmap_maxlightz];
+
+  const trivertex_t *const vertices = triangle->v;
+
+  mpoint_t amvs[3] = {
+    { .x = vertices[0].x >> FRACTOMAPBITS, .y = vertices[0].y >> FRACTOMAPBITS },
+    { .x = vertices[1].x >> FRACTOMAPBITS, .y = vertices[1].y >> FRACTOMAPBITS },
+    { .x = vertices[2].x >> FRACTOMAPBITS, .y = vertices[2].y >> FRACTOMAPBITS }
+  };
+
+  AM_transformPoint(&amvs[0]);
+  AM_transformPoint(&amvs[1]);
+  AM_transformPoint(&amvs[2]);
+
+  if (automaprotate)
+  { qsort(amvs, 3, sizeof(*amvs), SortTriangleVertices); }
+
+  const int
+    tx = CXMTOF(amvs[0].x),
+    ty = CYMTOF(amvs[0].y),
+    mx = CXMTOF(amvs[1].x),
+    my = CYMTOF(amvs[1].y),
+    bx = CXMTOF(amvs[2].x),
+    by = CYMTOF(amvs[2].y);
+
+  const int
+    dxtb = bx - tx,
+    dxtm = mx - tx,
+    dxmb = bx - mx,
+    dytb = by - ty,
+    dytm = my - ty,
+    dymb = by - my;
+
+  fixed_t x1, x1step, x2, x2step;
+
+  if (!dytb)
+  {
+    // Straight line
+
+    x1 = IntToFixed(MIN(tx, MIN(mx, bx)));
+    x2 = IntToFixed(MAX(tx, MAX(mx, bx)));
+
+    DrawTriangleSpan(ty, x1, x2, flat, colormap);
+    return;
+  }
+
+  x1step = IntToFixed(dxtb) / dytb;
+  x1 = IntToFixed(tx);
+
+  if (!dytm)
+  {
+    x2step = 0;
+    x2 = IntToFixed(tx + dxtm);
+  }
+  else {
+    x2step = IntToFixed(dxtm) / dytm;
+    x2 = x1;
+  }
+
+  for (int y = ty;  y <= my;  y++, x1 += x1step, x2 += x2step)
+  {
+    DrawTriangleSpan(y, x1, x2, flat, colormap);
+  }
+
+  if (!dymb) { return; }
+
+  x2step = IntToFixed(dxmb) / dymb;
+  x2 = IntToFixed(tx + dxtm);
+
+  for (int y = my+1;  y <= by;  y++, x1 += x1step, x2 += x2step)
+  {
+    DrawTriangleSpan(y, x1, x2, flat, colormap);
+  }
+}
+
+static void DrawTriangleSpan(
+  const int y,
+  const fixed_t x1,
+  const fixed_t x2,
+  const byte *const flat,
+  const lighttable32_t *const colormap
+) {
+  int ix1 = FixedToInt(x1 + FRACUNIT/2),
+      ix2 = FixedToInt(x2 + FRACUNIT/2);
+
+  if (ix2 < ix1)
+  {
+    const int temp = ix1;
+    ix1 = ix2;
+    ix2 = temp;
+  }
+
+  int sx = ix1,  sx2 = ix2;
+
+  sx  = MAX(0, sx);
+  sx2 = MIN(video.width-1, sx2);
+
+  if (video.width <= sx || sx2 < 0) { return; }
+
+  int const sy = y;
+
+  if (sy < 0 || video.height <= sy) { return; }
+
+  static const fixed_t FLAT_MASK = (64 * FRACUNIT) - 1;
+
+  uint32_t       fx = ((texmap_origin_x + sx) * texmap_scale_x) & FLAT_MASK;
+  uint32_t const fy = ((texmap_origin_y - sy) * texmap_scale_y) & FLAT_MASK;
+
+  int count = sx2 - sx + 1;
+  pixel32_t *dest = I_VideoBuffer32 + sy * video.pitch + sx;
+
+  if (automapoverlay == AM_OVERLAY_ON)
+  {
+    const pixel32_t color =
+      ((colorcounter & 4) ? 0xFF0000 : 0)
+    | ((colorcounter & 2) ? 0x00FF00 : 0)
+    | ((colorcounter & 1) ? 0x0000FF : 0);
+
+    while (count--)
+    {
+      *dest++ = color;
+    }
+
+    return;
+  }
+
+  const byte *const flatrow = flat + (fy >> FRACBITS) * 64;
+
+  while (count--)
+  {
+    *dest++ = colormap[flatrow[fx >> FRACBITS]];
+    fx = (fx + texmap_scale_x) & FLAT_MASK;
+  }
+}
+
+// [Nugget] -----------------------------------------------------------------/
 
 void AM_MiniDrawer(int x, int y, int width, int height, fixed_t scale)
 {

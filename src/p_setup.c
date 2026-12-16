@@ -1121,6 +1121,199 @@ boolean P_LoadReject(int lumpnum, int totallines)
     return ret;
 }
 
+// [Nugget] Textured automap /------------------------------------------------
+
+typedef struct trivertex2_s
+{
+  trivertex_t v;
+  angle_t a; // Angle from pivot vertex
+} trivertex2_t;
+
+sstriangle_t **sstriangles = NULL;
+int num_sstriangles = 0;
+
+// Sort loose vertices by their angle from the pivot, or by distance to it
+// (the pivot is known to be the bottommost, leftmost vertex of the list);
+// they must be arranged in a circle, counterclockwise
+static int SortTriVertices(const void *_a, const void *_b)
+{
+  const trivertex2_t *const a = _a,  *const b = _b;
+
+  if (a->a != b->a)
+  { return (a->a < b->a) ? -1 : 1; }
+
+  if (a->v.y != b->v.y)
+  {
+    return (a->a < ANG90)
+         ? (a->v.y < b->v.y) ? -1 : 1
+         : (a->v.y > b->v.y) ? -1 : 1;
+  }
+
+  return (a->v.x < b->v.x) ? -1 : 1;
+}
+
+// Sort a triangle's vertices from top to bottom;
+// if they're rotated by the automap, they must be sorted again
+static int SortTriangleVertices(const void *_a, const void *_b)
+{
+  const trivertex_t *a = _a,  *b = _b;
+
+  return (b->y < a->y) ? -1 : 1;
+}
+
+void P_InitSubsectorTriangles(void)
+{
+  if (!true) { return; }
+
+  for (int i = 0;  i < num_sstriangles;  i++)
+  { array_free(sstriangles[i]); }
+
+  if (num_sstriangles < numsubsectors)
+  {
+    if (sstriangles) { free(sstriangles); }
+
+    num_sstriangles = numsubsectors;
+    sstriangles = malloc(sizeof(*sstriangles) * num_sstriangles);
+  }
+
+  for (int i = 0;  i < numsubsectors;  i++)
+  {
+    const subsector_t *const ss = subsectors + i;
+
+    static trivertex2_t *vertices = NULL;
+    array_clear(vertices);
+
+    // Bounding box of the triangle
+    fixed_t
+      xmin = INT_MAX,
+      xmax = INT_MIN,
+      ymin = INT_MAX,
+      ymax = INT_MIN;
+
+    for (int j = 0;  j < ss->numlines;  j++)
+    {
+      const seg_t *const seg = segs + ss->firstline + j;
+
+      for (int k = 0;  k < 2;  k++)
+      {
+        fixed_t vx, vy;
+
+        if (!k)
+        {
+          vx = seg->v1->x;
+          vy = seg->v1->y;
+        }
+        else {
+          vx = seg->v2->x;
+          vy = seg->v2->y;
+        }
+
+        const size_t size = array_size(vertices);
+
+        boolean duplicate = false;
+
+        for (int m = 0;  m < size;  m++)
+        {
+          if (vertices[m].v.x == vx && vertices[m].v.y == vy)
+          {
+            duplicate = true;
+            break;
+          }
+        }
+
+        if (duplicate) { continue; }
+
+        trivertex2_t trivertex;
+        trivertex.v.x = vx;
+        trivertex.v.y = vy;
+
+        array_push(vertices, trivertex);
+
+        xmin = MIN(xmin, vx);
+        xmax = MAX(xmax, vx);
+        ymin = MIN(ymin, vy);
+        ymax = MAX(ymax, vy);
+      }
+    }
+
+    sstriangle_t *triangles = NULL;
+
+    const size_t num_trivertices = array_size(vertices);
+
+    if (num_trivertices >= 3)
+    {
+      // Must be the bottommost, leftmost vertex
+      int pivotindex = 0;
+      trivertex2_t *pivot = &vertices[pivotindex];
+
+      for (int j = 1;  j < num_trivertices;  j++)
+      {
+        trivertex2_t *const vertex = &vertices[j];
+
+        if (vertex->v.y < pivot->v.y
+            || (vertex->v.y == pivot->v.y && vertex->v.x < pivot->v.x))
+        {
+          pivotindex = j;
+          pivot = vertex;
+        }
+      }
+
+      // The pivot must be at the beginning of the vertex list
+      if (pivot != &vertices[0])
+      {
+        const trivertex2_t temp = vertices[pivotindex];
+        vertices[pivotindex] = vertices[0];
+        vertices[0] = temp;
+
+        pivot = &vertices[0];
+        pivotindex = 0;
+      }
+
+      pivot->a = 0;
+
+      // Calculate angle from pivot to each other vertex
+      for (int j = 1;  j < num_trivertices;  j++)
+      {
+        trivertex2_t *const vertex = &vertices[j];
+
+        // `R_PointToAngle2()` returns ANG90-1 if the vertex is right above the pivot
+        vertex->a = (pivot->v.x == vertex->v.x && pivot->v.x <= xmin)
+                  ? (pivot->v.y == vertex->v.y)
+                    ? 0
+                    : ANG90
+                  : R_PointToAngle2(pivot->v.x, pivot->v.y, vertex->v.x, vertex->v.y);
+      }
+
+      qsort(vertices + 1, num_trivertices - 1, sizeof(*vertices), SortTriVertices);
+
+      // Triangle fanning
+      for (int j = 0;  j < num_trivertices-2;  j++)
+      {
+        // The pivot is v1
+        const trivertex2_t
+          *const v2 = &vertices[j + 1],
+          *const v3 = &vertices[j + 2];
+
+        if (v2->a == v3->a)
+        {
+          // Straight line, reject
+          continue;
+        }
+
+        sstriangle_t triangle = {{ pivot->v, v2->v, v3->v }};
+
+        qsort(triangle.v, 3, sizeof(*(triangle.v)), SortTriangleVertices);
+
+        array_push(triangles, triangle);
+      }
+    }
+
+    sstriangles[i] = triangles;
+  }
+}
+
+// [Nugget] -----------------------------------------------------------------/
+
 static void LoadMap(map_t *map)
 {
   // note: most of this ordering is important
@@ -1396,6 +1589,11 @@ void P_SetupLevel(int episode, int map_num, skill_t skill)
   {
     R_PointOnSide = R_PointOnSide_Classic;
   }
+
+  // [Nugget] Textured automap;
+  // removal of slime trails may make some subsectors convex,
+  // so we must generate the triangles beforehand
+  P_InitSubsectorTriangles();
 
   if (map.bsp_format != BSP_NANO)
   {
