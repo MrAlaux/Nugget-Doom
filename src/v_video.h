@@ -135,6 +135,8 @@ typedef struct
     int unscaledw; // unscaled width with correction for widecreen
     int deltaw;    // widescreen delta
 
+    fixed_t shallow_ratio_factor;
+
     fixed_t xscale; // x-axis scaling multiplier
     fixed_t yscale; // y-axis scaling multiplier
     fixed_t xstep;  // x-axis scaling step

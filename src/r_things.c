@@ -155,7 +155,6 @@ static void ApplyFlipPostProcess32(void)
 
 #define MINZ        (FRACUNIT*4)
 #define MAXZ        (FRACUNIT*8192)
-#define BASEYCENTER 100
 
 typedef struct {
   int x1;
@@ -175,6 +174,7 @@ typedef struct {
 
 fixed_t pspritescale;
 fixed_t pspriteiscale;
+fixed_t pspriteyoffset;
 
 // [Nugget]
 fixed_t pspriteyscale;
@@ -1913,8 +1913,15 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   vis->mobjflags_extra = 0;
 
   // killough 12/98: fix psprite positioning problem
-  vis->texturemid = (BASEYCENTER<<FRACBITS) /* + FRACUNIT/2 */ -
+  vis->texturemid = BASEYCENTER /* + FRACUNIT/2 */ -
                     (sy2 - spritetopoffset[lump]); // [FG] centered weapon sprite
+
+  const fixed_t yoffset = (st_height / 2) * video.shallow_ratio_factor - pspriteyoffset;
+
+  if (yoffset < 0)
+  {
+    vis->texturemid += yoffset;
+  }
 
   // [Nugget]
   vis->texturemid += (P_WeaponInertiaOn() ? -wiy : 0) // Weapon inertia
