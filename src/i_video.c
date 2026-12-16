@@ -1777,7 +1777,7 @@ static void ResetResolution(int height)
 
         video.shallow_ratio_factor = FRACUNIT * adjusted_screenheight / screenheight;
 
-        pspriteyoffset = (BASEYCENTER * adjusted_screenheight / screenheight) - BASEYCENTER;
+        pspriteyoffset = ((int64_t) BASEYCENTER * adjusted_screenheight / screenheight) - BASEYCENTER;
         pspriteyoffset = (pspriteyoffset + FRACMASK) & ~FRACMASK;
 
         screenheight = adjusted_screenheight;
