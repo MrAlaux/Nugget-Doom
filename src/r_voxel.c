@@ -1835,8 +1835,8 @@ static void (*DrawColumnBoundedLoop)(
 	const fixed_t imidscale,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) = NULL;
 
@@ -1895,10 +1895,11 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 	fixed_t const Dy = ty[idx];
 
-	const fixed_t A_xscale = FixedDiv(projection, Ay),
-	              B_xscale = FixedDiv(projection, By),
-	              C_xscale = FixedDiv(projection, Cy),
-	              D_xscale = FixedDiv(projection, Dy);
+	const fixed_t
+		A_xscale = FixedDiv(projection, Ay),
+		B_xscale = FixedDiv(projection, By),
+		C_xscale = FixedDiv(projection, Cy),
+		D_xscale = FixedDiv(projection, Dy);
 
 	Ax = centerxfrac + FixedMul (Ax, A_xscale);
 	Bx = centerxfrac + FixedMul (Bx, B_xscale);
@@ -1925,9 +1926,11 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 	const boolean shadow = ((spr->mobjflags & MF_SHADOW) != 0);
 
-	fixed_t ux = ((Ax - 1) | FRACMASK) + 1;
+	int uxi  = FixedToInt(Ax + FRACMASK);
+	int uxi2 = FixedToInt(MAX(Cx, Bx));
 
-	const fixed_t ux2 = MAX(Cx, Bx);
+	uxi  = MAX(uxi,  spr->x1);
+	uxi2 = MIN(uxi2, spr->x2) + 1;
 
 	// [Nugget] Thing lighting, radial fog, dithered lighting /-----------------
 
@@ -2017,8 +2020,8 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 		imidscale,
 		visible_h_faces,
 		shadow,
-		ux,
-		ux2,
+		uxi,
+		uxi2,
 		do_voxel_radial_fog
 	);
 }
@@ -2034,12 +2037,12 @@ static void DrawColumnBoundedLoop8(
 	const fixed_t imidscale,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx;
+	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps[spr->tint] : fullcolormap;
@@ -2049,17 +2052,8 @@ static void DrawColumnBoundedLoop8(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2106,13 +2100,12 @@ static void DrawColumnBoundedLoop8(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			for (; uy <= uy2;  uy += FRACUNIT, dest2 += linesize)
@@ -2141,12 +2134,12 @@ static void DrawColumnBoundedLoop32(
 	const fixed_t imidscale,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx;
+	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable32_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps32[spr->tint] : fullcolormap32;
@@ -2156,17 +2149,8 @@ static void DrawColumnBoundedLoop32(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2213,13 +2197,12 @@ static void DrawColumnBoundedLoop32(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel32_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			for (; uy <= uy2;  uy += FRACUNIT, dest2 += linesize)
@@ -2250,12 +2233,12 @@ static void DrawColumnBoundedLoopDithered8(
 	const fixed_t imidscale,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx;
+	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps[spr->tint] : fullcolormap;
@@ -2267,17 +2250,8 @@ static void DrawColumnBoundedLoopDithered8(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2336,13 +2310,12 @@ static void DrawColumnBoundedLoopDithered8(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			byte dx = (uy >> FRACBITS) & DITHER_PATTERN_WIDTH_MASK;
@@ -2374,12 +2347,12 @@ static void DrawColumnBoundedLoopDithered32(
 	const fixed_t imidscale,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx;
+	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable32_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps32[spr->tint] : fullcolormap32;
@@ -2391,17 +2364,8 @@ static void DrawColumnBoundedLoopDithered32(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2460,13 +2424,12 @@ static void DrawColumnBoundedLoopDithered32(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel32_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			byte dx = (uy >> FRACBITS) & DITHER_PATTERN_WIDTH_MASK;
