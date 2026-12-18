@@ -19,6 +19,7 @@
 
 // [Nugget] CVARs
 extern boolean bounded_voxels_rendering;
+extern boolean voxel_mipmapping;
 
 void VX_Init (void);
 

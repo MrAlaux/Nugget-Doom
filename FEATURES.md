@@ -46,6 +46,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Stretch viewport to fit window** setting (CFG-only: `stretch_to_fit`) [i.b. and partially p.f. Crispy Doom; i.b. ZDoom]
 - **Set _Air Absorption_ and _Doppler Effect_ to 5 by default**
 - **_Bounded Voxel Rendering_** setting, to draw each voxel as a rectangular sprite
+- **_Voxel Mipmapping_** setting, for faster rendering of distant voxel models with minor fidelity loss
 - **FOV-based sky stretching**
   - Can be disabled through the CFG-only `fov_stretchsky` CVAR
 - **Tweaked _Stretch Short Skies_ algorithm**
