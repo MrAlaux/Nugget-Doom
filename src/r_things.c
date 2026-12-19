@@ -1091,10 +1091,6 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   // [Nugget] Freecam
   if (thing == R_GetFreecamMobj() && !R_ChasecamOn()) { return; }
 
-  // andrewj: voxel support
-  if (VX_ProjectVoxel(thing, lightlevel_override))
-      return;
-
   // [AM] Interpolate between current and last position,
   //      if prudent.
   if (uncapped &&
@@ -1120,6 +1116,14 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   // transform the origin point
   tr_x = interpx - viewx;
   tr_y = interpy - viewy;
+
+  // andrewj: voxel support
+  if (STRICTMODE(voxels_rendering) &&
+      VX_ProjectVoxel(thing, lightlevel_override,
+                      interpx, interpy, interpz, interpangle, tr_x, tr_y))
+  {
+    return;
+  }
 
   gxt = FixedMul(tr_x,viewcos);
   gyt = -FixedMul(tr_y,viewsin);
@@ -1817,7 +1821,8 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   const boolean translucent = is_flash && STRICTMODE(pspr_translucency_pct < 100);
 
   // [Nugget] Weapon voxels
-  if (VX_ProjectWeaponVoxel(psp, lightlevel_override, translucent))
+  if (STRICTMODE(voxels_rendering)
+      && VX_ProjectWeaponVoxel(psp, lightlevel_override, translucent))
   {
     queued_weapon_voxels++;
     return;
