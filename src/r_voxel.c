@@ -1152,6 +1152,15 @@ static void DrawColumnCubesLoop8(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		// clip horizontally
@@ -1165,9 +1174,9 @@ static void DrawColumnCubesLoop8(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
@@ -1230,11 +1239,11 @@ static void DrawColumnCubesLoop8(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
 				wscale = FixedMul(wscale, scale_mult);
 			}
@@ -1326,6 +1335,15 @@ static void DrawColumnCubesLoop32(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1338,9 +1356,9 @@ static void DrawColumnCubesLoop32(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
@@ -1401,11 +1419,11 @@ static void DrawColumnCubesLoop32(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
 				wscale = FixedMul(wscale, scale_mult);
 			}
@@ -1501,6 +1519,15 @@ static void DrawColumnCubesLoopDithered8(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1513,9 +1540,9 @@ static void DrawColumnCubesLoopDithered8(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
@@ -1588,11 +1615,11 @@ static void DrawColumnCubesLoopDithered8(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
 				wscale = FixedMul(wscale, scale_mult);
 			}
@@ -1700,6 +1727,15 @@ static void DrawColumnCubesLoopDithered32(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1712,9 +1748,9 @@ static void DrawColumnCubesLoopDithered32(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
@@ -1787,11 +1823,11 @@ static void DrawColumnCubesLoopDithered32(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
 				wscale = FixedMul(wscale, scale_mult);
 			}
