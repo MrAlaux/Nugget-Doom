@@ -1237,7 +1237,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   {
     if (info_scale <= 0) { return; }
 
-    info_scale_mult = FixedToFloat(thing->info->scale);
+    info_scale_mult = FixedToFloat(info_scale);
     xscale_mult = yscale_mult = info_scale_mult;
   }
 

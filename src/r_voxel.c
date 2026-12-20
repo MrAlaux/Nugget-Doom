@@ -632,9 +632,20 @@ boolean VX_ProjectVoxel(
 	};
 
 	struct Voxel * v = all_voxels[spr][frame].mipmaps[mipmap];
-	const fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
+	fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
 
-	// [Nugget] Square pixels
+	// [Nugget] Sprite scaling /================================================
+
+	const fixed_t info_scale = thing->info ? thing->info->scale : FRACUNIT;
+
+	if (info_scale != FRACUNIT)
+	{
+		if (info_scale <= 0) { return true; }
+
+		scale_mult = FixedMul(scale_mult, info_scale);
+	}
+
+	// [Nugget] ===============================================================/
 
 	const fixed_t orig_scale = xscale;
 
@@ -1016,8 +1027,8 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 
 		if (STRICTMODE(thing_lighting_mode) == THINGLIGHTING_PERCOLUMN)
 		{
-			const fixed_t xofs = ((x << FRACBITS) + FRACUNIT/2) - v->x_pivot,
-			              yofs = ((y << FRACBITS) + FRACUNIT/2) - v->y_pivot;
+			const fixed_t xofs = FixedMul(((x << FRACBITS) + FRACUNIT/2) - v->x_pivot, vv->scale_mult),
+			              yofs = FixedMul(((y << FRACBITS) + FRACUNIT/2) - v->y_pivot, vv->scale_mult);
 
 			const int fineangle = (vv->angle + ANG90) >> ANGLETOFINESHIFT;
 
@@ -1981,8 +1992,8 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 		if (STRICTMODE(thing_lighting_mode) == THINGLIGHTING_PERCOLUMN)
 		{
-			const fixed_t xofs = ((x << FRACBITS) + FRACUNIT/2) - v->x_pivot,
-			              yofs = ((y << FRACBITS) + FRACUNIT/2) - v->y_pivot;
+			const fixed_t xofs = FixedMul(((x << FRACBITS) + FRACUNIT/2) - v->x_pivot, vv->scale_mult),
+			              yofs = FixedMul(((y << FRACBITS) + FRACUNIT/2) - v->y_pivot, vv->scale_mult);
 
 			const int fineangle = (vv->angle + ANG90) >> ANGLETOFINESHIFT;
 
@@ -2623,6 +2634,12 @@ void VX_DrawVoxel (vissprite_t * spr)
 
 	fixed_t delta_x = viewx - spr->gx;
 	fixed_t delta_y = viewy - spr->gy;
+
+	if (vv->scale_mult != FRACUNIT)
+	{
+		delta_x = FixedDiv(delta_x, vv->scale_mult);
+		delta_y = FixedDiv(delta_y, vv->scale_mult);
+	}
 
 	vx_eye_x = v->x_pivot + FixedMul (delta_x, c) + FixedMul (delta_y, s);
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);

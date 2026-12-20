@@ -8,6 +8,7 @@
 - **`IDDWT` cheat** to find a weapon in the automap
 - **Screen-darkening effects now fade in**
 - Setting of **chance for _Extra Gibbing_ to force gibbing**
+- **Voxel models now support the DeHackEd `Scale` property**
 - Developer cheats to disable rendering of certain elements
 
 ## Changes

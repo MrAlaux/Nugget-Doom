@@ -286,7 +286,6 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
 
 - **Support for high-resolution sprites between `HI_START`/`HI_END` markers**
 - **Support for the DeHackEd thing `Scale` property**, as featured in ZDoom and derivatives
-  - Does not work with voxel models
 - **Support for weapon voxel models**
 - **NUGHUD**, an alternative lump for HUD customization (see `docs/nughud.md`)
 - **Support for Berserk (`STBERSRK`) and Infinite Ammo (`STINFNTY`) icons**
