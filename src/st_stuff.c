@@ -54,6 +54,7 @@
 #include "r_defs.h"
 #include "r_draw.h"
 #include "r_main.h"
+#include "r_srgb.h"
 #include "r_state.h"
 #include "s_sound.h"
 #include "st_carousel.h"
@@ -1366,7 +1367,7 @@ static void UpdateBoomColors(sbarelem_t *elem, player_t *player)
 
     boolean invul = ST_PlayerInvulnerable(player);
 
-    crange_idx_e cr;
+    xlat_index_t cr;
 
     switch (number->type)
     {
@@ -1829,7 +1830,7 @@ static boolean draw_shadow = false; // [Nugget] HUD/menu shadows
 
 static void DrawPatchEx(int x1, int y1, int *x2, int *y2, boolean dry,
                         crop_t crop, int maxheight, sbaralignment_t alignment,
-                        patch_t *patch, crange_idx_e cr, crange_idx_e cr2, const byte *tl)
+                        patch_t *patch, xlat_index_t cr, xlat_index_t cr2, const byte *tl)
 {
     if (!patch)
     {
@@ -1888,8 +1889,8 @@ static void DrawPatchEx(int x1, int y1, int *x2, int *y2, boolean dry,
         return;
     }
 
-    byte *outr = colrngs[cr];
-    byte *outr2 = colrngs[cr2]; // [Nugget]
+    byte *outr = xlat[cr].table;
+    byte *outr2 = xlat[cr2].table; // [Nugget]
 
     // [Nugget] HUD/menu shadows
 
@@ -1986,7 +1987,7 @@ static void DrawGlyphLine(int x1, int y1, int *x2, int *y2, boolean dry,
                              : elem->tranmap;
 
         // Message flash
-        const crange_idx_e cr2 = line->flash ? CR_BRIGHT : CR_NONE;
+        const xlat_index_t cr2 = line->flash ? CR_BRIGHT : CR_NONE;
 
         // HUD/menu shadows
         if (!elem->tranmap && line->tran_pct)
@@ -2043,7 +2044,7 @@ static void DrawNumber(int x1, int y1, int *x2, int *y2, boolean dry,
     if (elem->type == sbe_percent && font->percent != NULL
         && (!st_nughud || nughud.percents)) // [Nugget] NUGHUD
     {
-        crange_idx_e oldcr = elem->crboom;
+        xlat_index_t oldcr = elem->crboom;
         if (sts_pct_always_gray)
         {
             elem->crboom = CR_GRAY;
@@ -2492,19 +2493,20 @@ static void DrawSolidBackground(void)
             unsigned r = 0, g = 0, b = 0;
             pixel32_t col;
 
-            for (y = v0; y < v1; y++)
+            for (x = 0; x < depth; x++)
             {
-                int line = V_ScaleY(y) * video.width;
-                for (x = 0; x < depth; x++)
+                int line = V_ScaleX(x) * V_ScaleY(st_height);
+
+                for (y = v0; y < v1; y++)
                 {
-                    pixel32_t *tc = st_backing_screen32 + line + V_ScaleX(x);
+                    pixel32_t *tc = st_backing_screen32 + line + V_ScaleY(y);
                     pixel_t c = V_IndexFromRGB(*tc);
 
                     r += pal[3 * c + 0];
                     g += pal[3 * c + 1];
                     b += pal[3 * c + 2];
 
-                    tc += V_ScaleX(width - 2 * x - 1);
+                    tc += V_ScaleX(width - 2 * x - 1) * V_ScaleY(st_height);
                     c = V_IndexFromRGB(*tc);
 
                     r += pal[3 * c + 0];
@@ -2517,7 +2519,11 @@ static void DrawSolidBackground(void)
             g /= 2 * depth * (v1 - v0);
             b /= 2 * depth * (v1 - v0);
 
-            col = I_GetNearestColor(pal, r / 2, g / 2, b / 2);
+            r = sRGB_LinearToByte(sRGB_ByteToLinear(r) / 2.0);
+            g = sRGB_LinearToByte(sRGB_ByteToLinear(g) / 2.0);
+            b = sRGB_LinearToByte(sRGB_ByteToLinear(b) / 2.0);
+
+            col = I_GetNearestColor(pal, r, g, b);
 
             V_FillRect(0, v0, video.unscaledw, v1 - v0, col);
         }
@@ -2533,17 +2539,18 @@ static void DrawSolidBackground(void)
         unsigned r = 0, g = 0, b = 0;
         pixel_t col;
 
-        for (y = v0; y < v1; y++)
+        for (x = 0; x < depth; x++)
         {
-            int line = V_ScaleY(y) * video.width;
-            for (x = 0; x < depth; x++)
+            const int line = V_ScaleX(x) * V_ScaleY(st_height);
+
+            for (y = v0; y < v1; y++)
             {
-                pixel_t *c = st_backing_screen + line + V_ScaleX(x);
+                pixel_t *c = st_backing_screen + line + V_ScaleY(y);
                 r += pal[3 * c[0] + 0];
                 g += pal[3 * c[0] + 1];
                 b += pal[3 * c[0] + 2];
 
-                c += V_ScaleX(width - 2 * x - 1);
+                c += V_ScaleX(width - 2 * x - 1) * V_ScaleY(st_height);
                 r += pal[3 * c[0] + 0];
                 g += pal[3 * c[0] + 1];
                 b += pal[3 * c[0] + 2];
@@ -2555,7 +2562,11 @@ static void DrawSolidBackground(void)
         b /= 2 * depth * (v1 - v0);
 
         // [FG] tune down to half saturation (for empiric reasons)
-        col = I_GetNearestColor(pal, r / 2, g / 2, b / 2);
+        r = sRGB_LinearToByte(sRGB_ByteToLinear(r) / 2.0);
+        g = sRGB_LinearToByte(sRGB_ByteToLinear(g) / 2.0);
+        b = sRGB_LinearToByte(sRGB_ByteToLinear(b) / 2.0);
+
+        col = I_GetNearestColor(pal, r, g, b);
 
         V_FillRect(0, v0, video.unscaledw, v1 - v0, col);
     }
@@ -2575,11 +2586,11 @@ static void DrawBackground(const char *name)
 
         if (truecolor_rendering)
         {
-            V_UseBuffer32(st_backing_screen32, video.width);
+            V_UseBuffer32(st_backing_screen32, V_ScaleY(st_height));
         }
         else
         {
-            V_UseBuffer(st_backing_screen, video.width);
+            V_UseBuffer(st_backing_screen, V_ScaleY(st_height));
         }
 
         if (st_solidbackground && st_height > 3)
@@ -2618,11 +2629,11 @@ static void DrawBackground(const char *name)
 
     if (truecolor_rendering)
     {
-        V_CopyRect32(0, 0, st_backing_screen32, video.unscaledw, st_height, 0, ST_Y);
+        V_CopyRect32(0, 0, st_backing_screen32, video.unscaledw, st_height, V_ScaleY(st_height), 0, ST_Y);
     }
     else
     {
-        V_CopyRect(0, 0, st_backing_screen, video.unscaledw, st_height, 0, ST_Y);
+        V_CopyRect(0, 0, st_backing_screen, video.unscaledw, st_height, V_ScaleY(st_height), 0, ST_Y);
     }
 }
 
@@ -2640,6 +2651,10 @@ void ST_SetSTHeight(void)
     {
         st_height = CLAMP(statusbar->height, 0, SCREENHEIGHT) & ~1;
     }
+    else if (screenblocks == 10)
+    {
+        st_height = st_height_screenblocks10;
+    }
     else
     {
         st_height = 0;
@@ -2650,7 +2665,7 @@ static void DrawStatusBar(void)
 {
     ST_SetSTHeight();
 
-    if (st_height && (screenblocks <= 10 || automap_on))
+    if (st_height && (screenblocks < 10 || !statusbar->fullscreenrender || automap_on))
     {
         DrawBackground(statusbar->fillflat);
     }
@@ -2724,7 +2739,7 @@ static void DrawStatusBar(void)
 
 void ST_Erase(void)
 {
-    if (!sbardef || screenblocks >= 10)
+    if (!sbardef || (screenblocks >= 10 && statusbar->fullscreenrender))
     {
         return;
     }
