@@ -99,7 +99,7 @@ static void ApplyFlipPostProcess(void)
   pixel_t *restrict  left = I_VideoBuffer + (viewwindowx * pitch + viewwindowy);
   pixel_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  pixel_t temp[viewheight];
+  pixel_t *const restrict temp = malloc(sizeof(*temp) * viewheight);
 
   for (; left < right;  left += pitch, right -= pitch)
   {
@@ -107,6 +107,8 @@ static void ApplyFlipPostProcess(void)
     memcpy(left,  right, height);
     memcpy(right, temp,  height);
   }
+
+  free(temp);
 }
 
 static void ApplyFlipPostProcess32(void)
@@ -117,7 +119,7 @@ static void ApplyFlipPostProcess32(void)
   pixel32_t *restrict  left = I_VideoBuffer32 + (viewwindowx * pitch + viewwindowy);
   pixel32_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  pixel32_t temp[viewheight];
+  pixel32_t *const restrict temp = malloc(sizeof(*temp) * viewheight);
 
   for (; left < right;  left += pitch, right -= pitch)
   {
@@ -125,6 +127,8 @@ static void ApplyFlipPostProcess32(void)
     V_RGBCopy(left,  right, height);
     V_RGBCopy(right, temp,  height);
   }
+
+  free(temp);
 }
 
 // [Nugget] =================================================================/
