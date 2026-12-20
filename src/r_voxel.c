@@ -1054,8 +1054,10 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 
 			if (!do_voxel_radial_fog)
 			{
+				const fixed_t scale = B_xscale * aspect_v_factor;
+
 				const int lightindex = STRICTMODE(!diminishing_lighting)
-				                       ? 0 : R_GetLightIndex(B_xscale, 0);
+				                       ? 0 : R_GetLightIndex(scale, 0);
 
 				spr->colormap[0] = scalelightoffset[lightnum][lightindex];
 
