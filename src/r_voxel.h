@@ -17,6 +17,7 @@
 
 #include "doomtype.h"
 #include "m_fixed.h"
+#include "tables.h"
 
 // [Nugget] CVARs
 extern boolean bounded_voxels_rendering;
