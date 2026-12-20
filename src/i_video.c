@@ -53,6 +53,7 @@
 #include "r_main.h"
 #include "r_plane.h"
 #include "r_srgb.h"
+#include "r_things.h"
 #include "r_voxel.h"
 #include "s_sound.h"
 #include "st_stuff.h"
@@ -65,7 +66,6 @@
 #include "m_array.h"
 #include "r_data.h"
 #include "r_segs.h"
-#include "r_things.h"
 
 #include "spng.h"
 
@@ -1798,13 +1798,21 @@ static void ResetResolution(int height)
 
         adjusted_screenheight = (adjusted_screenheight + 1) & (int)~1;
 
-        aspect_v_factor = aspect_v_factor * adjusted_screenheight / screenheight;
         unscaled_actualheight = unscaled_actualheight * adjusted_screenheight / screenheight;
-
         height = MIN(max_height_adjusted, height * adjusted_screenheight / screenheight);
+
+        video.shallow_ratio_factor = FRACUNIT * adjusted_screenheight / screenheight;
+
+        pspriteyoffset = ((int64_t) BASEYCENTER * adjusted_screenheight / screenheight) - BASEYCENTER;
+        pspriteyoffset = (pspriteyoffset + FRACMASK) & ~FRACMASK;
 
         screenheight = adjusted_screenheight;
         video.unscaledw = SCREENWIDTH;
+    }
+    else
+    {
+        video.shallow_ratio_factor = FRACUNIT;
+        pspriteyoffset = 0;
     }
 
     actualheight = correct_aspect_ratio ? (6 * height / 5) : height;

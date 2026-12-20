@@ -2,10 +2,13 @@
 
 - Support for **square-pixel resolutions**, e.g. 1920x1080 instead of 1920x900
 - Support for **aspect ratios below 4:3**, e.g. 5:4
+- **_Voxel Mipmapping_** setting, for faster rendering of distant voxel models with minor fidelity loss,
+  enabled by default
 - **_Announce Multiple Exits_** setting, to announce if the current map's exits can take you to different maps
 - **`IDDWT` cheat** to find a weapon in the automap
 - **Screen-darkening effects now fade in**
 - Setting of **chance for _Extra Gibbing_ to force gibbing**
+- **Voxel models now support the DeHackEd `Scale` property**
 - Developer cheats to disable rendering of certain elements
 
 ## Changes

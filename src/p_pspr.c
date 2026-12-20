@@ -1835,7 +1835,9 @@ static void WeaponInertiaVertical(
 
     const int screenbottom = SCREENHEIGHT - ((screenblocks < 11) ? 48 : 32);
 
-    fixed_t min = WEAPONTOP - ((-thisspritetopoffset + ash->height - screenbottom) * FRACUNIT);
+    fixed_t min =
+      WEAPONTOP - IntToFixed(-thisspritetopoffset + ash->height - screenbottom)
+      + pspriteyoffset;
 
     min = MIN(min, WEAPONTOP);
 
