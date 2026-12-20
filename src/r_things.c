@@ -94,60 +94,36 @@ int R_CalculateHitboxLightLevel(
 static void ApplyFlipPostProcess(void)
 {
   const int pitch = video.pitch,
-            width = viewwidth - 1;
+            height = viewheight - 1;
 
-  pixel_t *                 row = I_VideoBuffer + (viewwindowx * pitch + viewwindowy);
-  pixel_t const *const last_row = row + viewheight;
+  pixel_t *restrict  left = I_VideoBuffer + (viewwindowx * pitch + viewwindowy);
+  pixel_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  const int half_viewwidth = viewwidth / 2;
+  pixel_t temp[viewheight];
 
-  for (; row < last_row;  row++)
+  for (; left < right;  left += pitch, right -= pitch)
   {
-    pixel_t *restrict  left = row,
-            *restrict right = left + (width * pitch);
-
-    int16_t count = half_viewwidth;
-
-    while (count--)
-    {
-      const pixel_t temp = *left;
-
-      *left = *right;
-      *right = temp;
-
-      left += pitch;
-      right -= pitch;
-    }
+    memcpy(temp,  left,  height);
+    memcpy(left,  right, height);
+    memcpy(right, temp,  height);
   }
 }
 
 static void ApplyFlipPostProcess32(void)
 {
   const int pitch = video.pitch,
-            width = viewwidth - 1;
+            height = viewheight - 1;
 
-  pixel32_t *                 row = I_VideoBuffer32 + (viewwindowx * pitch + viewwindowy);
-  pixel32_t const *const last_row = row + viewheight;
+  pixel32_t *restrict  left = I_VideoBuffer32 + (viewwindowx * pitch + viewwindowy);
+  pixel32_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  const int half_viewwidth = viewwidth / 2;
+  pixel32_t temp[viewheight];
 
-  for (; row < last_row;  row++)
+  for (; left < right;  left += pitch, right -= pitch)
   {
-    pixel32_t *restrict  left = row,
-              *restrict right = left + (width * pitch);
-
-    int16_t count = half_viewwidth;
-
-    while (count--)
-    {
-      const pixel32_t temp = *left;
-
-      *left = *right;
-      *right = temp;
-
-      left += pitch;
-      right -= pitch;
-    }
+    V_RGBCopy(temp,  left,  height);
+    V_RGBCopy(left,  right, height);
+    V_RGBCopy(right, temp,  height);
   }
 }
 
