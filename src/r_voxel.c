@@ -600,6 +600,11 @@ boolean VX_ProjectVoxel(
 	fixed_t xscale;
 	int mipmap;
 
+	// [Nugget] Sprite scaling
+	const fixed_t info_scale_mult = thing->info ? thing->info->scale : FRACUNIT;
+
+  if (info_scale_mult <= 0) { return true; }
+
 	// thing is behind view plane?  if so, ignore it
 	if (ty < VX_MINZ)
 	{
@@ -617,11 +622,14 @@ boolean VX_ProjectVoxel(
 
 		xscale = FixedDiv (projection, ty);
 
+    // [Nugget] Sprite scaling
+    const fixed_t mscale = FixedMul(xscale, info_scale_mult);
+
 		mipmap = !voxel_mipmapping      ? 0
-		       : (xscale > FRACUNIT/2)  ? 0
-		       : (xscale > FRACUNIT/4)  ? 1
-		       : (xscale > FRACUNIT/8)  ? 2
-		       : (xscale > FRACUNIT/16) ? 3
+		       : (mscale > FRACUNIT/2)  ? 0
+		       : (mscale > FRACUNIT/4)  ? 1
+		       : (mscale > FRACUNIT/8)  ? 2
+		       : (mscale > FRACUNIT/16) ? 3
 		       :                          4;
 
 		mipmap = MIN(mipmap, num_mipmaps - 1);
@@ -634,18 +642,8 @@ boolean VX_ProjectVoxel(
 	struct Voxel * v = all_voxels[spr][frame].mipmaps[mipmap];
 	fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
 
-	// [Nugget] Sprite scaling /================================================
-
-	const fixed_t info_scale = thing->info ? thing->info->scale : FRACUNIT;
-
-	if (info_scale != FRACUNIT)
-	{
-		if (info_scale <= 0) { return true; }
-
-		scale_mult = FixedMul(scale_mult, info_scale);
-	}
-
-	// [Nugget] ===============================================================/
+  // [Nugget] Sprite scaling
+  scale_mult = FixedMul(scale_mult, info_scale_mult);
 
 	const fixed_t orig_scale = xscale;
 
