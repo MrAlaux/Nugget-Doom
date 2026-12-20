@@ -16,6 +16,7 @@
 #define __R_VOXEL__
 
 #include "doomtype.h"
+#include "m_fixed.h"
 
 // [Nugget] CVARs
 extern boolean bounded_voxels_rendering;
