@@ -23,6 +23,7 @@
 // [Nugget]
 #include "r_main.h"
 #include "st_stuff.h"
+#include "v_video.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -195,7 +196,8 @@ void G_SaveAutoKeyframe(void)
 
         if (disable_rewind)
         {
-            displaymsg("Slow key framing: storing stopped"); // [Nugget] Different message
+            // [Nugget] Different message
+            displaymsg(BRICK_S "Slow key framing: storing stopped" ORIG_S);
         }
     }
 }
