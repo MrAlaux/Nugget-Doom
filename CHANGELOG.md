@@ -30,6 +30,7 @@
 - **Freecam movement malfunctioning at low FPS**
 - **Latest keyframe being restored twice when rewinding**
 - **_Sprite Shadows_ being cast on sky floors**
+- **Chat messages being overwritten early by normal messages when taken out of the main message list**
 - **_Message Fadeout_ not being accounted for in SBARDEF lists**
 - **_Tag Finder_ cross marks changing size upon dynamic resolution changes**
 - **Rock background and _Melt_ wipe being distorted when draw-to-texture were enabled**
