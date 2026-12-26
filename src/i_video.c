@@ -132,6 +132,7 @@ static boolean cvar_smooth_palette_tinting, smooth_palette_tinting = false;
 
 float aspect_v_factor;
 
+int frame_number = 0;
 double average_frametime;
 
 boolean I_SmoothPaletteTinting(void)

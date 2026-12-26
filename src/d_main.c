@@ -262,6 +262,9 @@ void D_Display (void)
   if (nodrawers)                    // for comparative timing / profiling
     return;
 
+  // [Nugget]
+  frame_number++;
+
   if (uncapped)
   {
     // [AM] Figure out how far into the current tic we're in as a fixed_t.

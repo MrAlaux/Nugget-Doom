@@ -85,6 +85,7 @@ extern boolean square_pixels;
 
 extern float aspect_v_factor;
 
+extern int frame_number;
 extern double average_frametime;
 
 #define HUD_ANCHORING_MAX 120
