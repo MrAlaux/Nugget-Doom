@@ -17,6 +17,7 @@
 - **Improved plane lighting in true-color modes**
 - **Improved vertical sprite clipping** (thanks to @JNechaevsky and @pvictress)
 - **Improved culling of distant sprite shadows**
+- **Made rewind require confirmation when storing is stopped**
 - **Pointed automap marks are now underlined**
 - **Allowed `IDDF` and `IDDET` cheats during demos and netgames (except deathmatch)**
 - **Renamed _Hitbox-based Hitscan Collision_ to _Edge-based Hitscan Collision_** [^1]
