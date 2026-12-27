@@ -202,6 +202,7 @@ typedef struct linkedmessage_s
     // Messages from other players cannot be overwritten by normal messages
     // until their duration runs out
     boolean is_chat_msg;
+    int priority_timer;
 } linkedmessage_t;
 
 static linkedmessage_t *message_list_head = NULL, *message_list_tail = NULL;
@@ -300,10 +301,12 @@ static void AddMessage(char *const string, int duration, const boolean is_chat_m
     {
         message_list_tail->duration_left = hud_chat_duration ? hud_chat_duration : duration;
         message_list_tail->is_chat_msg = true;
+        message_list_tail->priority_timer = message_list_tail->duration_left;
     }
     else {
         message_list_tail->duration_left = hud_msg_duration ? hud_msg_duration : duration;
         message_list_tail->is_chat_msg = false;
+        message_list_tail->priority_timer = 0;
     }
 
     // Message flash (actually 4, as it will be decremented right after this)
@@ -350,6 +353,7 @@ static void UpdateMessage(sbe_widget_t *widget, player_t *player)
     }
 
     static boolean messages_enabled = true;
+    boolean refresh_priority_timers = false;
 
     if (messages_enabled || message_string[0])
     {
@@ -366,6 +370,7 @@ static void UpdateMessage(sbe_widget_t *widget, player_t *player)
         {
             message_review = false;
             message_review_duration_left = hud_msg_duration ? hud_msg_duration : widget->duration;
+            refresh_priority_timers = true;
         }
     }
 
@@ -409,8 +414,20 @@ static void UpdateMessage(sbe_widget_t *widget, player_t *player)
         }
         else {
             m->duration_left = 0;
-            m->is_chat_msg = false; // Allow overwriting
             m->flash_duration_left = 0;
+        }
+
+        if (m->priority_timer > 0)
+        {
+            if (refresh_priority_timers)
+            {
+                m->priority_timer = hud_chat_duration ? hud_chat_duration : widget->duration;
+            }
+
+            if (!--m->priority_timer)
+            {
+                m->is_chat_msg = false; // Allow overwriting
+            }
         }
 
         if (hud_msg_scrollup)

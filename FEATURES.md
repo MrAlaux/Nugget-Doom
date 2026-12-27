@@ -124,6 +124,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Rewind improvements:**
   - Made the current key frame be deleted only when quickly rewinding twice
   - Made storing resume upon rewinding
+  - Made it show a warning when attempting to rewind after storing stopped, requiring multiple presses to confirm
   - _Rewind 4-Frame Timeout_ setting
     - This is the number of maximum milliseconds that the game can have spent storing the last 4 key frames;
       if exceeded, storing of further key frames is stopped

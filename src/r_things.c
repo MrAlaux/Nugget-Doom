@@ -1045,7 +1045,10 @@ static inline boolean ClipShadow(
   const fixed_t x = mobjx + dist * floatcosine[fineangle],
                 y = mobjy + dist *   floatsine[fineangle];
 
-  return abs(R_PointInSubsector(x,y)->sector->interpfloorheight - floorheight) > 12*FRACUNIT;
+  const sector_t *const sector = R_PointInSubsector(x,y)->sector;
+
+  return abs(sector->interpfloorheight - floorheight) > 12*FRACUNIT
+         || sector->floorpic == skyflatnum;
 }
 
 static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
@@ -1543,6 +1546,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
       || (frame & FF_FULLBRIGHT)
       || (thing->flags & MF_SHADOW)
       || vis->tranmap
+      || thing->subsector->sector->floorpic == skyflatnum
       || (thing->flags & MF_SPAWNCEILING && thing->flags & MF_NOGRAVITY))
   {
     return;

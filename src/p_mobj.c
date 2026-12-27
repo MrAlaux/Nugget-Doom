@@ -2265,14 +2265,15 @@ static void SpawnFlake(const flaker_t *const flaker, const boolean prespawn)
   mobj_t *const flake = P_SpawnVisualMobj(x, y, z, moody ? AS_RAIN1 : AS_FLAKE1);
 
   flake->flags |= MF_NOGRAVITY;
-  flake->intflags |= moody ? MIF_RAIN : MIF_FLAKE;
+  flake->intflags |= MIF_FLAKE;
 
   if (moody)
   {
+    flake->intflags |= MIF_RAIN;
     flake->gentranmap_pct = 40;
   }
   else {
-    flake->gentranmap_pct = faint_flakes ? 5 : 40;
+    flake->gentranmap_pct = faint_flakes ? 10 : 40;
   }
 
   flake->gentranmap = R_GetGenericTranMap(flake->gentranmap_pct);
@@ -2281,7 +2282,7 @@ static void SpawnFlake(const flaker_t *const flaker, const boolean prespawn)
   {
     const fixed_t momz = 8 * FRACUNIT;
 
-    flake->momz = -(momz + (momz / 2 * Woof_Random() / 255));
+    flake->momz = -(momz + (momz * Woof_Random() / 510));
   }
   else {
     const fixed_t momz = FRACUNIT + (dist / 3000);
