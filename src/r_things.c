@@ -942,6 +942,13 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
       dc_translation = NULL;
     }
 
+    // [Nugget]
+    if (vis->flags & VSF_GENTRANMAP && vis->tranmap)
+    {
+      tranmap = vis->tranmap;
+    }
+    else
+
     if (translucency && !(strictmode && demo_compatibility)
         && vis->tranmap) // phares // ID24
     {
@@ -1504,6 +1511,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   if (thing->gentranmap)
   {
     vis->tranmap = thing->gentranmap;
+    vis->flags |= VSF_GENTRANMAP;
   }
   else
 
@@ -2035,6 +2043,7 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   if (trans_pct < 100)
   {
     vis->tranmap = R_GetGenericTranMap(trans_pct);
+    vis->flags |= VSF_GENTRANMAP;
   }
   else
 
