@@ -404,7 +404,7 @@ static void V_DrawLine8(
   int x = x1, y = y1;
 
   #define DRAW_PIXEL() \
-    I_VideoBuffer[y * video.pitch + x] = color;
+    I_VideoBuffer[x * video.pitch + y] = color;
 
   if (ax > ay)
   {
@@ -465,7 +465,7 @@ static void V_DrawLine32(
   int x = x1, y = y1;
 
   #define DRAW_PIXEL() \
-    I_VideoBuffer32[y * video.pitch + x] = color;
+    I_VideoBuffer32[x * video.pitch + y] = color;
 
   if (ax > ay)
   {
