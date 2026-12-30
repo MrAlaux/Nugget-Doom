@@ -458,6 +458,7 @@ typedef enum visspriteflag_e
   VSF_SHADOW     = VSF_FLIPPED << 1,
   VSF_NO_PERC    = VSF_SHADOW << 1,
   VSF_OWN_TINT   = VSF_NO_PERC << 1,
+  VSF_GENTRANMAP = VSF_OWN_TINT << 1,
 } visspriteflag_t;
 
 typedef unsigned int visspriteflags_t;

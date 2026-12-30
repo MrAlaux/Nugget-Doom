@@ -33,6 +33,7 @@
 - **Freecam movement malfunctioning at low FPS**
 - **Latest keyframe being restored twice when rewinding**
 - **_Sprite Shadows_ being cast on sky floors**
+- **Some translucency effects depending on the _Sprite Translucency_ setting** (e.g. _[Weapon] Flash Opacity_)
 - **Chat messages being overwritten early by normal messages when taken out of the main message list**
 - **_Message Fadeout_ not being accounted for in SBARDEF lists**
 - **_Tag Finder_ cross marks changing size upon dynamic resolution changes**

@@ -368,6 +368,10 @@ void V_InitShadowColormaps(void);
 void V_SetShadowColormap(int pct);
 void V_ToggleShadows(boolean on);
 
+// ---------------------------------------------------------------------------
+
+extern void (*V_DrawLine)(int x1, int y1, int x2, int y2, pixel_t color);
+
 // [Nugget] =================================================================/
 
 // Draw a linear block of pixels into the view buffer.
