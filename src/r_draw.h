@@ -113,7 +113,7 @@ boolean R_InitDrawFunctionsPending(void);
 void R_DeferredInitDrawFunctions(void);
 
 // Draw to texture
-void R_InitYLookup(void);
+void R_InitXLookup(void);
 
 void R_DrawLine(
   fixed_t x1,
@@ -157,7 +157,7 @@ void R_DrawViewBorder(void);
 
 void R_InitBufferRes(void);
 
-void R_InitDrawColorFunctions(void);
+void R_InitDrawFunctions(void);
 
 #endif
 

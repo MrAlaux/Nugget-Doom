@@ -94,61 +94,41 @@ int R_CalculateHitboxLightLevel(
 static void ApplyFlipPostProcess(void)
 {
   const int pitch = video.pitch,
-            width = viewwidth - 1;
+            height = viewheight - 1;
 
-  pixel_t *                 row = I_VideoBuffer + (viewwindowy * pitch + viewwindowx);
-  pixel_t const *const last_row = row + (viewheight * pitch);
+  pixel_t *restrict  left = I_VideoBuffer + (viewwindowx * pitch + viewwindowy);
+  pixel_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  const int half_viewwidth = viewwidth / 2;
+  pixel_t *const restrict temp = malloc(sizeof(*temp) * viewheight);
 
-  for (; row < last_row;  row += pitch)
+  for (; left < right;  left += pitch, right -= pitch)
   {
-    pixel_t *restrict  left = row,
-            *restrict right = left + width;
-
-    int16_t count = half_viewwidth;
-
-    while (count--)
-    {
-      const pixel_t temp = *left;
-
-      *left = *right;
-      *right = temp;
-
-      left++;
-      right--;
-    }
+    memcpy(temp,  left,  height);
+    memcpy(left,  right, height);
+    memcpy(right, temp,  height);
   }
+
+  free(temp);
 }
 
 static void ApplyFlipPostProcess32(void)
 {
   const int pitch = video.pitch,
-            width = viewwidth - 1;
+            height = viewheight - 1;
 
-  pixel32_t *                 row = I_VideoBuffer32 + (viewwindowy * pitch + viewwindowx);
-  pixel32_t const *const last_row = row + (viewheight * pitch);
+  pixel32_t *restrict  left = I_VideoBuffer32 + (viewwindowx * pitch + viewwindowy);
+  pixel32_t *restrict right = left + (viewwidth - 1) * pitch;
 
-  const int half_viewwidth = viewwidth / 2;
+  pixel32_t *const restrict temp = malloc(sizeof(*temp) * viewheight);
 
-  for (; row < last_row;  row += pitch)
+  for (; left < right;  left += pitch, right -= pitch)
   {
-    pixel32_t *restrict  left = row,
-              *restrict right = left + width;
-
-    int16_t count = half_viewwidth;
-
-    while (count--)
-    {
-      const pixel32_t temp = *left;
-
-      *left = *right;
-      *right = temp;
-
-      left++;
-      right--;
-    }
+    V_RGBCopy(temp,  left,  height);
+    V_RGBCopy(left,  right, height);
+    V_RGBCopy(right, temp,  height);
   }
+
+  free(temp);
 }
 
 // [Nugget] =================================================================/
@@ -930,7 +910,7 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
     // [FG] colored blood and gibs
     if (vis->mobjflags_extra & MFX_COLOREDBLOOD)
     {
-      dc_translation = red2col[vis->color];
+      dc_translation = xlat[vis->color].lump;
     }
     else if (vis->mobjflags & MF_TRANSLATION)
     {
