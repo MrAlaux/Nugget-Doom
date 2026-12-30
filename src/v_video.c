@@ -395,6 +395,130 @@ void V_ToggleShadows(const boolean on)
   shadows_on = on;
 }
 
+// ---------------------------------------------------------------------------
+
+void (*V_DrawLine)(int x1, int y1, int x2, int y2, pixel_t color) = NULL;
+
+static void V_DrawLine8(
+  const int x1,
+  const int y1,
+  const int x2,
+  const int y2,
+  const pixel_t color
+) {
+  const int
+    dx = x2 - x1,
+    ax = 2 * ((dx < 0) ? -dx : dx),
+    sx = (dx < 0) ? -1 : 1,
+    dy = y2 - y1,
+    ay = 2 * ((dy < 0) ? -dy : dy),
+    sy = (dy < 0) ? -1 : 1;
+
+  int x = x1, y = y1;
+
+  #define DRAW_PIXEL() \
+    I_VideoBuffer[y * video.pitch + x] = color;
+
+  if (ax > ay)
+  {
+    for (int d = ay - ax/2;;)
+    {
+      DRAW_PIXEL();
+
+      if (x == x2) { return; }
+
+      if (d >= 0)
+      {
+        y += sy;
+        d -= ax;
+      }
+
+      x += sx;
+      d += ay;
+    }
+  }
+  else {
+    for (int d = ax - ay/2;;)
+    {
+      DRAW_PIXEL();
+
+      if (y == y2) { return; }
+
+      if (d >= 0)
+      {
+        x += sx;
+        d -= ay;
+      }
+
+      y += sy;
+      d += ax;
+    }
+  }
+
+  #undef DRAW_PIXEL
+}
+
+static void V_DrawLine32(
+  const int x1,
+  const int y1,
+  const int x2,
+  const int y2,
+  const pixel_t _color
+) {
+  const pixel32_t color = V_IndexToRGB(_color);
+
+  const int
+    dx = x2 - x1,
+    ax = 2 * ((dx < 0) ? -dx : dx),
+    sx = (dx < 0) ? -1 : 1,
+    dy = y2 - y1,
+    ay = 2 * ((dy < 0) ? -dy : dy),
+    sy = (dy < 0) ? -1 : 1;
+
+  int x = x1, y = y1;
+
+  #define DRAW_PIXEL() \
+    I_VideoBuffer32[y * video.pitch + x] = color;
+
+  if (ax > ay)
+  {
+    for (int d = ay - ax/2;;)
+    {
+      DRAW_PIXEL();
+
+      if (x == x2) { return; }
+
+      if (d >= 0)
+      {
+        y += sy;
+        d -= ax;
+      }
+
+      x += sx;
+      d += ay;
+    }
+  }
+  else {
+    for (int d = ax - ay/2;;)
+    {
+      DRAW_PIXEL();
+
+      if (y == y2) { return; }
+
+      if (d >= 0)
+      {
+        x += sx;
+        d -= ay;
+      }
+
+      y += sy;
+      d += ax;
+    }
+  }
+
+  #undef DRAW_PIXEL
+}
+
 // [Nugget] =================================================================/
 
 video_t video;
@@ -1598,18 +1722,18 @@ void V_ShadeScreen(const int target_level) // [Nugget] Parameterized
         #define HOLD_TIME_MS 600
 
         static int start_time, last_time = -HOLD_TIME_MS;
-        static int last_tic = -1;
+        static int last_frame = -1;
 
         const int time = I_GetTimeMS();
 
-        if (time - last_time >= HOLD_TIME_MS && gametic - last_tic > 1)
+        if (time - last_time >= HOLD_TIME_MS && frame_number - last_frame > 1)
         { start_time = time; }
 
         level = ((time - start_time) / 28 + 1) * 2;
         level = MIN(target_level, level);
 
         last_time = time;
-        last_tic = gametic;
+        last_frame = frame_number;
 
         #undef HOLD_TICS
     }
@@ -2210,6 +2334,7 @@ void V_InitColorFunctions(void)
         DrawPatchColumnTRTRTL = DrawPatchColumn32TRTRTL;
         DrawPatchColumnShadow = DrawPatchColumn32Shadow;
 
+        V_DrawLine = V_DrawLine32;
         V_FillRect = V_FillRect32;
         V_ShadeRect = V_ShadeRect32;
         V_ShadowRect = V_ShadowRect32;
@@ -2225,6 +2350,7 @@ void V_InitColorFunctions(void)
         DrawPatchColumnTRTRTL = DrawPatchColumn8TRTRTL;
         DrawPatchColumnShadow = DrawPatchColumn8Shadow;
 
+        V_DrawLine = V_DrawLine8;
         V_FillRect = V_FillRect8;
         V_ShadeRect = V_ShadeRect8;
         V_ShadowRect = V_ShadowRect8;

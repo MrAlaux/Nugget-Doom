@@ -3926,6 +3926,11 @@ static setup_menu_t gen_settings5[] = {
     {"Bounded Voxel Rendering", S_ONOFF|S_STRICT, OFF_CNTR_X, M_SPC,
      {"bounded_voxels_rendering"}, .action = VX_SetVoxelRenderingMode},
 
+    {"Voxel Mipmapping", S_ONOFF|S_STRICT, OFF_CNTR_X, M_SPC,
+     {"voxel_mipmapping"}},
+
+    MI_GAP,
+
     {"Brightmaps", S_ONOFF | S_STRICT, OFF_CNTR_X, M_SPC, {"brightmaps"}},
 
     {"Stretch Short Skies", S_ONOFF, OFF_CNTR_X, M_SPC, {"stretchsky"},
@@ -4336,6 +4341,7 @@ void MN_DisableBrightmapsItem(void)
 static void UpdateVoxelRenderingModeItem(void)
 {
     DisableItem(!voxels_rendering, gen_settings5, "bounded_voxels_rendering");
+    DisableItem(!voxels_rendering, gen_settings5, "voxel_mipmapping");
 }
 
 static void UpdateVerticalLockonItem(void)

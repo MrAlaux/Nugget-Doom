@@ -2728,6 +2728,10 @@ void R_BindRenderVariables(void)
              false, ss_gen, wad_yes,
              "Bounded voxel rendering (draw each voxel as a rectangular sprite)");
 
+  M_BindBool("voxel_mipmapping", &voxel_mipmapping, NULL,
+             true, ss_gen, wad_yes,
+             "Use voxel mipmaps (faster, slightly lower fidelity)");
+
   BIND_BOOL_GENERAL(brightmaps, false,
     "Brightmaps for textures and sprites");
   BIND_NUM_GENERAL(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,

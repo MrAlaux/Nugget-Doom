@@ -59,6 +59,9 @@ extern fixed_t pspriteiscale;
 extern fixed_t pspriteyscale;
 extern fixed_t pspriteyiscale;
 
+#define BASEYCENTER (100 << FRACBITS)
+extern fixed_t pspriteyoffset;
+
 extern boolean flipcorpses;
 
 extern boolean draw_nearby_sprites;

@@ -115,6 +115,16 @@ void R_DeferredInitDrawFunctions(void);
 // Draw to texture
 void R_InitYLookup(void);
 
+void R_DrawLine(
+  fixed_t x1,
+  fixed_t y1,
+  fixed_t z1,
+  fixed_t x2,
+  fixed_t y2,
+  fixed_t z2,
+  pixel_t color
+);
+
 // Dithered lighting ---------------------------------------------------------
 
 #define NUM_DITHER_LEVELS_BITS 3

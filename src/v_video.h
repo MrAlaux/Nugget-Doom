@@ -135,6 +135,8 @@ typedef struct
     int unscaledw; // unscaled width with correction for widecreen
     int deltaw;    // widescreen delta
 
+    fixed_t shallow_ratio_factor;
+
     fixed_t xscale; // x-axis scaling multiplier
     fixed_t yscale; // y-axis scaling multiplier
     fixed_t xstep;  // x-axis scaling step
@@ -374,6 +376,10 @@ extern int hud_menu_shadows_filter_pct;
 void V_InitShadowColormaps(void);
 void V_SetShadowColormap(int pct);
 void V_ToggleShadows(boolean on);
+
+// ---------------------------------------------------------------------------
+
+extern void (*V_DrawLine)(int x1, int y1, int x2, int y2, pixel_t color);
 
 // [Nugget] =================================================================/
 

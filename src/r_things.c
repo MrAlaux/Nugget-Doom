@@ -155,7 +155,6 @@ static void ApplyFlipPostProcess32(void)
 
 #define MINZ        (FRACUNIT*4)
 #define MAXZ        (FRACUNIT*8192)
-#define BASEYCENTER 100
 
 typedef struct {
   int x1;
@@ -175,6 +174,7 @@ typedef struct {
 
 fixed_t pspritescale;
 fixed_t pspriteiscale;
+fixed_t pspriteyoffset;
 
 // [Nugget]
 fixed_t pspriteyscale;
@@ -942,6 +942,13 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
       dc_translation = NULL;
     }
 
+    // [Nugget]
+    if (vis->flags & VSF_GENTRANMAP && vis->tranmap)
+    {
+      tranmap = vis->tranmap;
+    }
+    else
+
     if (translucency && !(strictmode && demo_compatibility)
         && vis->tranmap) // phares // ID24
     {
@@ -1065,7 +1072,10 @@ static inline boolean ClipShadow(
   const fixed_t x = mobjx + dist * floatcosine[fineangle],
                 y = mobjy + dist *   floatsine[fineangle];
 
-  return abs(R_PointInSubsector(x,y)->sector->interpfloorheight - floorheight) > 12*FRACUNIT;
+  const sector_t *const sector = R_PointInSubsector(x,y)->sector;
+
+  return abs(sector->interpfloorheight - floorheight) > 12*FRACUNIT
+         || sector->floorpic == skyflatnum;
 }
 
 static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
@@ -1090,10 +1100,6 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
 
   // [Nugget] Freecam
   if (thing == R_GetFreecamMobj() && !R_ChasecamOn()) { return; }
-
-  // andrewj: voxel support
-  if (VX_ProjectVoxel(thing, lightlevel_override))
-      return;
 
   // [AM] Interpolate between current and last position,
   //      if prudent.
@@ -1120,6 +1126,14 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   // transform the origin point
   tr_x = interpx - viewx;
   tr_y = interpy - viewy;
+
+  // andrewj: voxel support
+  if (STRICTMODE(voxels_rendering) &&
+      VX_ProjectVoxel(thing, lightlevel_override,
+                      interpx, interpy, interpz, interpangle, tr_x, tr_y))
+  {
+    return;
+  }
 
   gxt = FixedMul(tr_x,viewcos);
   gyt = -FixedMul(tr_y,viewsin);
@@ -1233,7 +1247,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   {
     if (info_scale <= 0) { return; }
 
-    info_scale_mult = FixedToFloat(thing->info->scale);
+    info_scale_mult = FixedToFloat(info_scale);
     xscale_mult = yscale_mult = info_scale_mult;
   }
 
@@ -1497,6 +1511,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   if (thing->gentranmap)
   {
     vis->tranmap = thing->gentranmap;
+    vis->flags |= VSF_GENTRANMAP;
   }
   else
 
@@ -1559,6 +1574,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
       || (frame & FF_FULLBRIGHT)
       || (thing->flags & MF_SHADOW)
       || vis->tranmap
+      || thing->subsector->sector->floorpic == skyflatnum
       || (thing->flags & MF_SPAWNCEILING && thing->flags & MF_NOGRAVITY))
   {
     return;
@@ -1817,7 +1833,8 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   const boolean translucent = is_flash && STRICTMODE(pspr_translucency_pct < 100);
 
   // [Nugget] Weapon voxels
-  if (VX_ProjectWeaponVoxel(psp, lightlevel_override, translucent))
+  if (STRICTMODE(voxels_rendering)
+      && VX_ProjectWeaponVoxel(psp, lightlevel_override, translucent))
   {
     queued_weapon_voxels++;
     return;
@@ -1913,8 +1930,15 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   vis->mobjflags_extra = 0;
 
   // killough 12/98: fix psprite positioning problem
-  vis->texturemid = (BASEYCENTER<<FRACBITS) /* + FRACUNIT/2 */ -
+  vis->texturemid = BASEYCENTER /* + FRACUNIT/2 */ -
                     (sy2 - spritetopoffset[lump]); // [FG] centered weapon sprite
+
+  const fixed_t yoffset = (st_height / 2) * video.shallow_ratio_factor - pspriteyoffset;
+
+  if (yoffset < 0)
+  {
+    vis->texturemid += yoffset;
+  }
 
   // [Nugget]
   vis->texturemid += (P_WeaponInertiaOn() ? -wiy : 0) // Weapon inertia
@@ -2019,6 +2043,7 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override, const boolean is_flas
   if (trans_pct < 100)
   {
     vis->tranmap = R_GetGenericTranMap(trans_pct);
+    vis->flags |= VSF_GENTRANMAP;
   }
   else
 

@@ -140,6 +140,159 @@ void R_SetDitherPattern(const int index)
   dither_pattern = dither_patterns[index];
 }
 
+// ---------------------------------------------------------------------------
+
+static boolean ClipLineEnd(
+  int *const x1_p,
+  int *const y1_p,
+  const int x2,
+  const int y2,
+  const int hside,
+  const int vside
+) {
+  if (!(hside || vside))
+  {
+    // Trivially inside
+    return true;
+  }
+
+  int x1 = *x1_p,  y1 = *y1_p;
+
+  fixed_t xfrac, yfrac;
+
+  if (hside)
+  {
+    xfrac = (int64_t) (((hside == -1) ? 0 : viewwidth-1) - x1) * FRACUNIT / (x2 - x1);
+  }
+  else { xfrac = 0; }
+
+  if (vside)
+  {
+    yfrac = (int64_t) (((vside == -1) ? 0 : viewheight-1) - y1) * FRACUNIT / (y2 - y1);
+  }
+  else { yfrac = 0; }
+
+  if (xfrac > yfrac)
+  {
+    const int boundary = (hside == 1) ? viewwidth-1 : 0;
+
+    y1 += (int64_t) (y2 - y1) * (boundary - x1) / (x2 - x1);
+
+    if (y1 < 0 || viewheight <= y1)
+    {
+      // Doesn't cross the screen
+      return false;
+    }
+
+    x1 = boundary;
+  }
+  else {
+    const int boundary = (vside == 1) ? viewheight-1 : 0;
+
+    x1 += (int64_t) (x2 - x1) * (boundary - y1) / (y2 - y1);
+
+    if (x1 < 0 || viewwidth <= x1)
+    {
+      // Doesn't cross the screen
+      return false;
+    }
+
+    y1 = boundary;
+  }
+
+  *x1_p = x1;
+  *y1_p = y1;
+
+  return true;
+}
+
+void R_DrawLine(
+  fixed_t const x1,
+  fixed_t const y1,
+  fixed_t z1,
+  fixed_t const x2,
+  fixed_t const y2,
+  fixed_t z2,
+  const pixel_t color
+) {
+  static const fixed_t
+    MIN_TZ = FRACUNIT,
+    MAX_TZ = FRACUNIT * 4096;
+
+  const fixed_t
+    tr_x1 = x1 - viewx,  tr_y1 = y1 - viewy,
+    tr_x2 = x2 - viewx,  tr_y2 = y2 - viewy;
+
+  fixed_t
+    tz1 = FixedMul(tr_x1, viewcos) + FixedMul(tr_y1, viewsin),
+    tz2 = FixedMul(tr_x2, viewcos) + FixedMul(tr_y2, viewsin);
+
+  fixed_t
+    txc1 = FixedMul(tr_x1, viewsin) - FixedMul(tr_y1, viewcos),
+    txc2 = FixedMul(tr_x2, viewsin) - FixedMul(tr_y2, viewcos);
+
+  if (tz1 >= MAX_TZ && tz2 >= MAX_TZ)
+  { return; }
+
+  if (tz1 < MIN_TZ || tz2 < MIN_TZ)
+  {
+    if (tz1 < MIN_TZ && tz2 < MIN_TZ)
+    { return; }
+
+    // Ensure that `tz1` is the smaller value
+    if (tz2 < tz1)
+    {
+      #define SWAP_FIXED(a, b) \
+      { \
+        const fixed_t temp = a; \
+        a = b; \
+        b = temp; \
+      }
+
+      SWAP_FIXED(tz1,  tz2);
+      SWAP_FIXED(txc1, txc2);
+      SWAP_FIXED(z1,   z2);
+    }
+
+    const fixed_t factor = FixedDiv(MIN_TZ - tz1, tz2 - tz1);
+
+    txc1 += FixedMul(txc2 - txc1, factor);
+    z1   += FixedMul(z2   - z1,   factor);
+
+    tz1 = MIN_TZ;
+  }
+
+  int
+    tx1 = (centerxfrac + FixedMul64(txc1,       FixedDiv(projection,  tz1))) >> FRACBITS,
+    ty1 = (centeryfrac + FixedMul64(viewz - z1, FixedDiv(yprojection, tz1))) >> FRACBITS,
+    tx2 = (centerxfrac + FixedMul64(txc2,       FixedDiv(projection,  tz2))) >> FRACBITS,
+    ty2 = (centeryfrac + FixedMul64(viewz - z2, FixedDiv(yprojection, tz2))) >> FRACBITS;
+
+  const int
+    hside1 = (viewwidth  <= tx1) - (tx1 < 0),
+    vside1 = (viewheight <= ty1) - (ty1 < 0),
+    hside2 = (viewwidth  <= tx2) - (tx2 < 0),
+    vside2 = (viewheight <= ty2) - (ty2 < 0);
+
+  if ((hside1 == hside2 && hside1) || (vside1 == vside2 && vside1))
+  {
+    // Trivially outside
+    return;
+  }
+
+  if (   ClipLineEnd(&tx1, &ty1, tx2, ty2, hside1, vside1)
+      && ClipLineEnd(&tx2, &ty2, tx1, ty1, hside2, vside2))
+  {
+    V_DrawLine(
+      tx1 + viewwindowx,
+      ty1 + viewwindowy,
+      tx2 + viewwindowx,
+      ty2 + viewwindowy,
+      color
+    );
+  }
+}
+
 // [Nugget] =================================================================/
 
 //

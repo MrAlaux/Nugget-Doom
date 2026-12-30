@@ -46,6 +46,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Stretch viewport to fit window** setting (CFG-only: `stretch_to_fit`) [i.b. and partially p.f. Crispy Doom; i.b. ZDoom]
 - **Set _Air Absorption_ and _Doppler Effect_ to 5 by default**
 - **_Bounded Voxel Rendering_** setting, to draw each voxel as a rectangular sprite
+- **_Voxel Mipmapping_** setting, for faster rendering of distant voxel models with minor fidelity loss
 - **FOV-based sky stretching**
   - Can be disabled through the CFG-only `fov_stretchsky` CVAR
 - **Tweaked _Stretch Short Skies_ algorithm**
@@ -123,6 +124,7 @@ For these settings, their CVAR names are provided alongside the _CFG-only_ label
 - **Rewind improvements:**
   - Made the current key frame be deleted only when quickly rewinding twice
   - Made storing resume upon rewinding
+  - Made it show a warning when attempting to rewind after storing stopped, requiring multiple presses to confirm
   - _Rewind 4-Frame Timeout_ setting
     - This is the number of maximum milliseconds that the game can have spent storing the last 4 key frames;
       if exceeded, storing of further key frames is stopped
@@ -285,7 +287,6 @@ For a complete list with more details, see the _New Nugget Doom cheats_ section 
 
 - **Support for high-resolution sprites between `HI_START`/`HI_END` markers**
 - **Support for the DeHackEd thing `Scale` property**, as featured in ZDoom and derivatives
-  - Does not work with voxel models
 - **Support for weapon voxel models**
 - **NUGHUD**, an alternative lump for HUD customization (see `docs/nughud.md`)
 - **Support for Berserk (`STBERSRK`) and Infinite Ammo (`STINFNTY`) icons**

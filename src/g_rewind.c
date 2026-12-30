@@ -23,6 +23,7 @@
 // [Nugget]
 #include "r_main.h"
 #include "st_stuff.h"
+#include "v_video.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -195,7 +196,8 @@ void G_SaveAutoKeyframe(void)
 
         if (disable_rewind)
         {
-            displaymsg("Slow key framing: storing stopped"); // [Nugget] Different message
+            // [Nugget] Different message
+            displaymsg(BRICK_S "Slow key framing: storing stopped" ORIG_S);
         }
     }
 }
@@ -208,6 +210,37 @@ void G_LoadAutoKeyframe(void)
     const int time = I_GetTimeMS(); // [Nugget]
 
     gameaction = ga_nothing;
+
+    // [Nugget] Warn about rewinding if it had timed out /--------------------
+
+    static int rewind_attempts = 0;
+
+    if (disable_rewind)
+    {
+        #define ATTEMPT_DURATION 4000
+
+        static int last_attempt_time = -ATTEMPT_DURATION;
+
+        if (time - last_attempt_time >= ATTEMPT_DURATION)
+        { rewind_attempts = 0; }
+
+        rewind_attempts++;
+        last_attempt_time = time;
+
+        if (rewind_attempts < 3)
+        {
+            displaymsg(
+                "Rewind timed out. Press again%s to confirm.",
+                (rewind_attempts == 1) ? " twice" : ""
+            );
+
+            return;
+        }
+    }
+
+    rewind_attempts = 0;
+
+    // [Nugget] -------------------------------------------------------------/
 
     // [Nugget] Reenable if user attempts to rewind
     G_ResetRewind(false);

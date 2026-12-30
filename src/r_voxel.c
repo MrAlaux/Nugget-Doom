@@ -23,6 +23,7 @@
 #include "info.h"
 #include "m_fixed.h"
 #include "m_misc.h"
+#include "m_swap.h"
 #include "mn_menu.h"
 #include "p_mobj.h"
 #include "r_bmaps.h"
@@ -44,6 +45,7 @@
 
 // [Nugget] CVARs
 boolean bounded_voxels_rendering;
+boolean voxel_mipmapping;
 
 static boolean voxels_found;
 boolean voxels_rendering, default_voxels_rendering;
@@ -62,9 +64,17 @@ struct Voxel
 	byte * data;
 };
 
+#define MAX_MIPMAPS 5
+
+struct VoxelBatch
+{
+	int num_mipmaps;
+	struct Voxel *mipmaps[MAX_MIPMAPS];
+};
+
 #define MAX_FRAMES  29
 
-static struct Voxel *** all_voxels;
+static struct VoxelBatch ** all_voxels;
 
 #define VX_ITEM_ROTATION_ANGLE (4 * ANG1)
 
@@ -152,95 +162,113 @@ static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
 	}
 }
 
-
-static struct Voxel * VX_Decode (byte * p, int length)
+static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 {
 	// too short?
 	if (length < 40 + 768)
-		return NULL;
-
-	byte * orig_p = p;
-
-	struct Voxel * v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
-
-	// skip num_bytes
-	p += 4;
-
-	v->x_size = (int)p[0];  p += 4;
-	v->y_size = (int)p[0];  p += 4;
-	v->z_size = (int)p[0];  p += 4;
-
-	if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
-		return NULL;
-
-	v->x_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
-	v->y_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
-	v->z_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
-
-	// decode the offset values...
-	int xoffsets[260];
-
-	int x;
-	for (x = 0 ; x <= v->x_size ; x++)
-	{
-		xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
-		p += 4;
-	}
-
-	int num_offsets = v->x_size * (v->y_size + 1);
-
-	int min_offset = (1 << 30);
-	int max_offset = 0;
-
-	v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
-
-	for (x = 0 ; x < v->x_size ; x++)
-	{
-		int y;
-		for (y = 0 ; y <= v->y_size ; y++)
-		{
-			int offset = (int)p[0] | (p[1] << 8);
-			p += 2;
-
-			offset = offset + xoffsets[x];
-
-			v->offsets[y * v->x_size + x] = offset;
-
-			if (offset < min_offset) min_offset = offset;
-			if (offset > max_offset) max_offset = offset;
-		}
-	}
-
-	int data_size = max_offset - min_offset;
-	if (data_size <= 0)
-		return NULL;
-
-	for (x = 0 ; x < num_offsets ; x++)
-		v->offsets[x] -= min_offset;
-
-	// copy the slab data
-	p = orig_p + (7 * 4) + min_offset;
-
-	v->data = Z_Malloc (data_size, PU_STATIC, NULL);
-
-	memcpy (v->data, p, data_size);
+		return;
 
 	// handle palette: create a mapping table
 	byte remap_table[256];
 
-	VX_CreateRemapTable (orig_p + (length - 768), remap_table);
+	// This is where the mipmaps end and the palette begins
+	byte * end_p = p + length - 768;
 
-	// remap colors...
-	for (x = 0 ; x < v->x_size ; x++)
+	VX_CreateRemapTable (end_p, remap_table);
+
+	for (int i = 0; i < MAX_MIPMAPS && p < end_p; i++)
 	{
-		int y;
-		for (y = 0 ; y < v->y_size ; y++)
-		{
-			VX_RemapSlabColors (v, x, y, remap_table);
-		}
-	}
+		byte *const orig_p = p;
 
-	return v;
+		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
+
+		int numbytes;
+
+		memcpy(&numbytes, p, sizeof(numbytes));
+		numbytes = LONG(numbytes);
+
+		p += 4;
+
+		v->x_size = (int)p[0];  p += 4;
+		v->y_size = (int)p[0];  p += 4;
+		v->z_size = (int)p[0];  p += 4;
+
+		if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
+		{
+			Z_Free(v);
+			break;
+		}
+
+		v->x_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
+		v->y_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
+		v->z_pivot = (p[0] << 8) | (p[1] << 16);  p += 4;
+
+		// decode the offset values...
+		int xoffsets[260];
+
+		int x;
+		for (x = 0 ; x <= v->x_size ; x++)
+		{
+			xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
+			p += 4;
+		}
+
+		int num_offsets = v->x_size * (v->y_size + 1);
+
+		int min_offset = (1 << 30);
+		int max_offset = 0;
+
+		v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
+
+		for (x = 0 ; x < v->x_size ; x++)
+		{
+			int y;
+			for (y = 0 ; y <= v->y_size ; y++)
+			{
+				int offset = (int)p[0] | (p[1] << 8);
+				p += 2;
+
+				offset = offset + xoffsets[x];
+
+				v->offsets[y * v->x_size + x] = offset;
+
+				if (offset < min_offset) min_offset = offset;
+				if (offset > max_offset) max_offset = offset;
+			}
+		}
+
+		int data_size = max_offset - min_offset;
+		if (data_size <= 0)
+		{
+			Z_Free(v->offsets);
+			Z_Free(v);
+			break;
+		}
+
+		for (x = 0 ; x < num_offsets ; x++)
+			v->offsets[x] -= min_offset;
+
+		// copy the slab data
+		p = orig_p + (7 * 4) + min_offset;
+
+		v->data = Z_Malloc (data_size, PU_STATIC, NULL);
+
+		memcpy (v->data, p, data_size);
+
+		// remap colors...
+		for (x = 0 ; x < v->x_size ; x++)
+		{
+			int y;
+			for (y = 0 ; y < v->y_size ; y++)
+			{
+				VX_RemapSlabColors (v, x, y, remap_table);
+			}
+		}
+
+		batch->mipmaps[batch->num_mipmaps++] = v;
+
+		p = orig_p + 4 + numbytes;
+	}
 }
 
 
@@ -281,13 +309,10 @@ static boolean VX_Load (int spr, int frame)
 	byte *buf = W_CacheLumpNum(lumpnum, PU_STATIC);
 	int len   = W_LumpLength(lumpnum);
 
-	// Note: this may return NULL
-	struct Voxel * v = VX_Decode (buf, len);
+	VX_Decode (&all_voxels[spr][frame], buf, len);
 
-	if (v != NULL)
+	if (all_voxels[spr][frame].num_mipmaps)
 		voxels_found = true;
-
-	all_voxels[spr][frame] = v;
 
 	Z_Free (buf);
 
@@ -303,13 +328,15 @@ void VX_Init (void)
 	int spr, frame;
 
 	all_voxels = Z_Malloc(num_sprites * sizeof(*all_voxels), PU_STATIC, NULL);
+
 	for (spr = 0 ; spr < num_sprites ; spr++)
 	{
-		all_voxels[spr] = Z_Malloc (MAX_FRAMES * sizeof(**all_voxels),
-					    PU_STATIC, NULL);
+		all_voxels[spr] =
+			Z_Malloc (MAX_FRAMES * sizeof(**all_voxels), PU_STATIC, NULL);
+
 		for (frame = 0 ; frame < MAX_FRAMES ; frame++)
 		{
-			all_voxels[spr][frame] = NULL;
+			all_voxels[spr][frame].num_mipmaps = 0;
 		}
 	}
 
@@ -380,6 +407,8 @@ struct VisVoxel
 	// unit vector toward top-right corner (from TL corner).
 	// the vector (s, -c) points toward bottom-left corner.
 	fixed_t  c, s;
+
+	fixed_t  scale_mult;
 };
 
 static struct VisVoxel * visvoxels;
@@ -536,11 +565,17 @@ static int const *voxellightoffset = NULL;
 static byte const *voxellight_ditherlevel = NULL;
 static int const *voxellight_nextcolormap = NULL;
 
-boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
+boolean VX_ProjectVoxel(
+	mobj_t *thing,
+	int lightlevel_override,
+	fixed_t gx,
+	fixed_t gy,
+	fixed_t gz,
+	angle_t angle,
+	fixed_t tran_x,
+	fixed_t tran_y
+)
 {
-	if (!STRICTMODE(voxels_rendering))
-		return false;
-
 	// skip the player thing we are viewing from
 	// [Nugget] Unless the camera is off the player
 	if (thing == viewplayer->mo && !R_CameraOffPlayer())
@@ -550,38 +585,10 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	int spr   = thing->sprite;
 	int frame = thing->frame & FF_FRAMEMASK;
 
-	struct Voxel * v = all_voxels[spr][frame];
-	if (v == NULL)
+	const int num_mipmaps = all_voxels[spr][frame].num_mipmaps;
+
+	if (!num_mipmaps)
 		return false;
-
-	fixed_t gx, gy, gz;
-	angle_t angle;
-
-	// [AM] Interpolate between current and last position,
-	//      if prudent.
-	if (uncapped &&
-	    // Don't interpolate if the mobj did something
-	    // that would necessitate turning it off for a tic.
-	    thing->interp == true &&
-	    // Don't interpolate during a paused state.
-	    leveltime > oldleveltime)
-	{
-		gx = LerpFixed (thing->oldx, thing->x);
-		gy = LerpFixed (thing->oldy, thing->y);
-		gz = LerpFixed (thing->oldz, thing->z);
-		angle = LerpAngle (thing->oldangle, thing->angle);
-	}
-	else
-	{
-		gx = thing->x;
-		gy = thing->y;
-		gz = thing->z;
-		angle = thing->angle;
-	}
-
-	// transform the origin point
-	fixed_t tran_x = gx - viewx;
-	fixed_t tran_y = gy - viewy;
 
 	// too far away?
 	if (abs (tran_x) > vx_max_dist || abs (tran_y) > vx_max_dist)
@@ -591,6 +598,12 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t ty = FixedMul (tran_x, viewcos) + FixedMul (tran_y, viewsin);
 
 	fixed_t xscale;
+	int mipmap;
+
+	// [Nugget] Sprite scaling
+	const fixed_t info_scale_mult = thing->info ? thing->info->scale : FRACUNIT;
+
+	if (info_scale_mult <= 0) { return true; }
 
 	// thing is behind view plane?  if so, ignore it
 	if (ty < VX_MINZ)
@@ -599,6 +612,7 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 			return true;
 
 		xscale = (15000 * FRACUNIT) - ty;
+		mipmap = 0;
 	}
 	else
 	{
@@ -607,9 +621,29 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 			return true;
 
 		xscale = FixedDiv (projection, ty);
+
+		// [Nugget] Sprite scaling
+		const fixed_t mscale = FixedMul(xscale, info_scale_mult);
+
+		mipmap = !voxel_mipmapping      ? 0
+		       : (mscale > FRACUNIT/2)  ? 0
+		       : (mscale > FRACUNIT/4)  ? 1
+		       : (mscale > FRACUNIT/8)  ? 2
+		       : (mscale > FRACUNIT/16) ? 3
+		       :                          4;
+
+		mipmap = MIN(mipmap, num_mipmaps - 1);
 	}
 
-	// [Nugget] Square pixels
+	static const fixed_t MIPMAP_SCALE_MULT[] = {
+		FRACUNIT, FRACUNIT * 2, FRACUNIT * 4, FRACUNIT * 8, FRACUNIT * 16
+	};
+
+	struct Voxel * v = all_voxels[spr][frame].mipmaps[mipmap];
+	fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
+
+	// [Nugget] Sprite scaling
+	scale_mult = FixedMul(scale_mult, info_scale_mult);
 
 	const fixed_t orig_scale = xscale;
 
@@ -634,8 +668,8 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	angle_t ang2 = ANG180 - viewangle + angle;
 
 	// unit vector from top-left corner toward top-right corner
-	fixed_t c = finecosine[ang2 >> ANGLETOFINESHIFT];
-	fixed_t s = finesine  [ang2 >> ANGLETOFINESHIFT];
+	fixed_t c = FixedMul(finecosine[ang2 >> ANGLETOFINESHIFT], scale_mult);
+	fixed_t s = FixedMul(finesine  [ang2 >> ANGLETOFINESHIFT], scale_mult);
 
 	// compute coord of top-left corner (transformed)
 	fixed_t xp = v->x_pivot;
@@ -657,13 +691,9 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t BR_x = BL_x + (xs * c);
 	fixed_t BR_y = BL_y + (xs * s);
 
-	// is it outside the view frustum?
-	if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
-		return true;
-
 	// compute minimum and maximum X coord
-	int x1 = viewwidth-1;
-	int x2 = 0;
+	int x1 = viewwidth;
+	int x2 = -1;
 
 	int i;
 	for (i = 0 ; i < 4 ; i++)
@@ -672,15 +702,19 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 		fixed_t cy = (i == 0) ? BL_y : (i == 1) ? BR_y : (i == 2) ? TL_y : TR_y;
 
 		// when any corner is behind the viewplane, expand to whole screen
-		if (cy < VX_MINZ)
+		if (cy < FRACUNIT)
 		{
+			// is it outside the view frustum?
+			if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
+				return true;
+
 			x1 = 0;
 			x2 = viewwidth - 1;
 			break;
 		}
 		else
 		{
-			fixed_t sx = centerxfrac + FixedMul (cx, FixedDiv (projection, cy));
+			int64_t sx = centerxfrac + FixedMul64 (cx, FixedDiv (projection, cy));
 
 			int isx = sx >> FRACBITS;
 
@@ -709,6 +743,8 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	vv->c    = c;
 	vv->s    = s;
 
+	vv->scale_mult = scale_mult;
+
 	// create the vissprite...
 	vissprite_t * vis = R_NewVisSprite ();
 	vis->voxel_index = voxel_index;
@@ -723,7 +759,7 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	vis->gx  = gx;
 	vis->gy  = gy;
 	vis->gz  = gz;
-	vis->gzt = gz + v->z_pivot;
+	vis->gzt = gz + FixedMul(v->z_pivot, scale_mult);
 
 	vis->x1 = x1;
 	vis->x2 = x2;
@@ -856,6 +892,8 @@ static void (*DrawColumnCubesLoop)(
 	const fixed_t B_xscale,
 	const fixed_t C_xscale,
 	const fixed_t D_xscale,
+	const fixed_t scale_mult,
+	const fixed_t gzt,
 	const byte A_face,
 	const byte B_face,
 	const boolean shadow,
@@ -950,6 +988,15 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 	fixed_t C_xscale = FixedDiv (projection, Cy);
 	fixed_t D_xscale = FixedDiv (projection, Dy);
 
+	fixed_t scale_mult = vv->scale_mult;
+
+	const fixed_t gzt = FixedDiv(spr->gzt - viewz, scale_mult);
+
+	if (ADJUST_ASPECT())
+	{
+		scale_mult *= aspect_v_factor;
+	}
+
 	Ax = centerxfrac + FixedMul (Ax, A_xscale);
 	Bx = centerxfrac + FixedMul (Bx, B_xscale);
 	Cx = centerxfrac + FixedMul (Cx, C_xscale);
@@ -978,8 +1025,8 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 
 		if (STRICTMODE(thing_lighting_mode) == THINGLIGHTING_PERCOLUMN)
 		{
-			const fixed_t xofs = ((x << FRACBITS) + FRACUNIT/2) - v->x_pivot,
-			              yofs = ((y << FRACBITS) + FRACUNIT/2) - v->y_pivot;
+			const fixed_t xofs = FixedMul(((x << FRACBITS) + FRACUNIT/2) - v->x_pivot, vv->scale_mult),
+			              yofs = FixedMul(((y << FRACBITS) + FRACUNIT/2) - v->y_pivot, vv->scale_mult);
 
 			const int fineangle = (vv->angle + ANG90) >> ANGLETOFINESHIFT;
 
@@ -1005,8 +1052,10 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 
 			if (!do_voxel_radial_fog)
 			{
+				const fixed_t scale = B_xscale * aspect_v_factor;
+
 				const int lightindex = STRICTMODE(!diminishing_lighting)
-				                       ? 0 : R_GetLightIndex(B_xscale, 0);
+				                       ? 0 : R_GetLightIndex(scale, 0);
 
 				spr->colormap[0] = scalelightoffset[lightnum][lightindex];
 
@@ -1057,6 +1106,8 @@ static void VX_DrawColumnCubes (vissprite_t * spr, int x, int y)
 		B_xscale,
 		C_xscale,
 		D_xscale,
+		scale_mult,
+		gzt,
 		A_face,
 		B_face,
 		shadow,
@@ -1079,6 +1130,8 @@ static void DrawColumnCubesLoop8(
 	const fixed_t B_xscale,
 	const fixed_t C_xscale,
 	const fixed_t D_xscale,
+	const fixed_t scale_mult,
+	const fixed_t gzt,
 	const byte A_face,
 	const byte B_face,
 	const boolean shadow,
@@ -1097,6 +1150,15 @@ static void DrawColumnCubesLoop8(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		// clip horizontally
@@ -1110,14 +1172,18 @@ static void DrawColumnCubesLoop8(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
-		// [Nugget] Square pixels
-		if (ADJUST_ASPECT())
-		{ scale *= aspect_v_factor; }
+		// [Nugget] Radial fog
+		if (do_voxel_radial_fog)
+		{
+			const fixed_t rscale = scale * aspect_v_factor;
+			colormap[0] = thiscolormap + voxellightoffset[R_GetLightIndex(rscale, ux >> FRACBITS)];
+		}
 
+		scale = FixedMul(scale, scale_mult);
 		iscale = FixedDiv (FRACUNIT, scale);
 
 		const byte * slab = &v->data[ofs1];
@@ -1125,19 +1191,13 @@ static void DrawColumnCubesLoop8(
 
 		byte top, len, face;
 
-		// [Nugget] Radial fog
-		if (do_voxel_radial_fog)
-		{
-			colormap[0] = thiscolormap + voxellightoffset[R_GetLightIndex(scale, ux >> FRACBITS)];
-		}
-
 		for (; slab < end ; slab += len)
 		{
 			top  = *slab++;
 			len  = *slab++;
 			face = *slab++;
 
-			fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			fixed_t top_z = gzt - (top << FRACBITS);
 
 			fixed_t uy1 = centeryfrac - FixedMul (top_z, scale);
 			fixed_t uy2 = uy1 + (fixed_t) len * scale;
@@ -1177,15 +1237,13 @@ static void DrawColumnCubesLoop8(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
-				// [Nugget] Square pixels
-				if (ADJUST_ASPECT())
-				{ wscale *= aspect_v_factor; }
+				wscale = FixedMul(wscale, scale_mult);
 			}
 
 			if (has_top)
@@ -1255,6 +1313,8 @@ static void DrawColumnCubesLoop32(
 	const fixed_t B_xscale,
 	const fixed_t C_xscale,
 	const fixed_t D_xscale,
+	const fixed_t scale_mult,
+	const fixed_t gzt,
 	const byte A_face,
 	const byte B_face,
 	const boolean shadow,
@@ -1273,6 +1333,15 @@ static void DrawColumnCubesLoop32(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1285,14 +1354,18 @@ static void DrawColumnCubesLoop32(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
-		// [Nugget] Square pixels
-		if (ADJUST_ASPECT())
-		{ scale *= aspect_v_factor; }
+		// [Nugget] Radial fog
+		if (do_voxel_radial_fog)
+		{
+			const fixed_t rscale = scale * aspect_v_factor;
+			colormap[0] = thiscolormap + voxellightoffset[R_GetLightIndex(rscale, ux >> FRACBITS)];
+		}
 
+		scale = FixedMul(scale, scale_mult);
 		iscale = FixedDiv (FRACUNIT, scale);
 
 		const byte * slab = &v->data[ofs1];
@@ -1300,19 +1373,13 @@ static void DrawColumnCubesLoop32(
 
 		byte top, len, face;
 
-		// [Nugget] Radial fog
-		if (do_voxel_radial_fog)
-		{
-			colormap[0] = thiscolormap + voxellightoffset[R_GetLightIndex(scale, ux >> FRACBITS)];
-		}
-
 		for (; slab < end ; slab += len)
 		{
 			top  = *slab++;
 			len  = *slab++;
 			face = *slab++;
 
-			fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			fixed_t top_z = gzt - (top << FRACBITS);
 
 			fixed_t uy1 = centeryfrac - FixedMul (top_z, scale);
 			fixed_t uy2 = uy1 + (fixed_t) len * scale;
@@ -1350,15 +1417,13 @@ static void DrawColumnCubesLoop32(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
-				// [Nugget] Square pixels
-				if (ADJUST_ASPECT())
-				{ wscale *= aspect_v_factor; }
+				wscale = FixedMul(wscale, scale_mult);
 			}
 
 			if (has_top)
@@ -1430,6 +1495,8 @@ static void DrawColumnCubesLoopDithered8(
 	const fixed_t B_xscale,
 	const fixed_t C_xscale,
 	const fixed_t D_xscale,
+	const fixed_t scale_mult,
+	const fixed_t gzt,
 	const byte A_face,
 	const byte B_face,
 	const boolean shadow,
@@ -1450,6 +1517,15 @@ static void DrawColumnCubesLoopDithered8(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1462,25 +1538,15 @@ static void DrawColumnCubesLoopDithered8(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
-
-		// [Nugget] Square pixels
-		if (ADJUST_ASPECT())
-		{ scale *= aspect_v_factor; }
-
-		iscale = FixedDiv (FRACUNIT, scale);
-
-		const byte * slab = &v->data[ofs1];
-		const byte * end  = &v->data[ofs2];
-
-		byte top, len, face;
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
 		{
-			const int index = R_GetLightIndex(scale, ux >> FRACBITS);
+			const fixed_t rscale = scale * aspect_v_factor;
+			const int index = R_GetLightIndex(rscale, ux >> FRACBITS);
 
 			colormap[0][0] = thiscolormap + voxellightoffset[index];
 
@@ -1492,6 +1558,14 @@ static void DrawColumnCubesLoopDithered8(
 			else { R_SetDitherPattern(0); }
 		}
 
+		scale = FixedMul(scale, scale_mult);
+		iscale = FixedDiv (FRACUNIT, scale);
+
+		const byte * slab = &v->data[ofs1];
+		const byte * end  = &v->data[ofs2];
+
+		byte top, len, face;
+
 		byte const dy = (ux >> FRACBITS) & DITHER_PATTERN_HEIGHT_MASK;
 		const byte *const dither_pattern_row = dither_pattern[dy];
 
@@ -1501,7 +1575,7 @@ static void DrawColumnCubesLoopDithered8(
 			len  = *slab++;
 			face = *slab++;
 
-			fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			fixed_t top_z = gzt - (top << FRACBITS);
 
 			fixed_t uy1 = centeryfrac - FixedMul (top_z, scale);
 			fixed_t uy2 = uy1 + (fixed_t) len * scale;
@@ -1539,15 +1613,13 @@ static void DrawColumnCubesLoopDithered8(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
-				// [Nugget] Square pixels
-				if (ADJUST_ASPECT())
-				{ wscale *= aspect_v_factor; }
+				wscale = FixedMul(wscale, scale_mult);
 			}
 
 			if (has_top)
@@ -1631,6 +1703,8 @@ static void DrawColumnCubesLoopDithered32(
 	const fixed_t B_xscale,
 	const fixed_t C_xscale,
 	const fixed_t D_xscale,
+	const fixed_t scale_mult,
+	const fixed_t gzt,
 	const byte A_face,
 	const byte B_face,
 	const boolean shadow,
@@ -1651,6 +1725,15 @@ static void DrawColumnCubesLoopDithered32(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
+	const fixed_t
+		A_scalestep = FixedDiv(B_xscale - A_xscale, Bx - Ax),
+		B_scalestep = FixedDiv(C_xscale - B_xscale, Cx - Bx);
+
+	const fixed_t
+		A_wscalestep = FixedDiv(D_xscale - A_xscale, Dx - Ax),
+		D_wscalestep = FixedDiv(C_xscale - D_xscale, Cx - Dx),
+		C_wscalestep = FixedDiv(B_xscale - C_xscale, Bx - Cx);
+
 	for (; ux < ux2 ; ux += FRACUNIT)
 	{
 		if (ux >= ((spr->x2 + 1) << FRACBITS)) break;
@@ -1663,25 +1746,15 @@ static void DrawColumnCubesLoopDithered32(
 		fixed_t iscale;
 
 		if (ux > Bx)
-			scale = B_xscale + FixedMul (C_xscale - B_xscale, FixedDiv (ux - Bx, Cx - Bx));
+			scale = B_xscale + FixedMul(B_scalestep, ux - Bx);
 		else
-			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
-
-		// [Nugget] Square pixels
-		if (ADJUST_ASPECT())
-		{ scale *= aspect_v_factor; }
-
-		iscale = FixedDiv (FRACUNIT, scale);
-
-		const byte * slab = &v->data[ofs1];
-		const byte * end  = &v->data[ofs2];
-
-		byte top, len, face;
+			scale = A_xscale + FixedMul(A_scalestep, ux - Ax);
 
 		// [Nugget] Radial fog
 		if (do_voxel_radial_fog)
 		{
-			const int index = R_GetLightIndex(scale, ux >> FRACBITS);
+			const fixed_t rscale = scale * aspect_v_factor;
+			const int index = R_GetLightIndex(rscale, ux >> FRACBITS);
 
 			colormap[0][0] = thiscolormap + voxellightoffset[index];
 
@@ -1693,6 +1766,14 @@ static void DrawColumnCubesLoopDithered32(
 			else { R_SetDitherPattern(0); }
 		}
 
+		scale = FixedMul(scale, scale_mult);
+		iscale = FixedDiv (FRACUNIT, scale);
+
+		const byte * slab = &v->data[ofs1];
+		const byte * end  = &v->data[ofs2];
+
+		byte top, len, face;
+
 		byte const dy = (ux >> FRACBITS) & DITHER_PATTERN_HEIGHT_MASK;
 		const byte *const dither_pattern_row = dither_pattern[dy];
 
@@ -1702,7 +1783,7 @@ static void DrawColumnCubesLoopDithered32(
 			len  = *slab++;
 			face = *slab++;
 
-			fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			fixed_t top_z = gzt - (top << FRACBITS);
 
 			fixed_t uy1 = centeryfrac - FixedMul (top_z, scale);
 			fixed_t uy2 = uy1 + (fixed_t) len * scale;
@@ -1740,15 +1821,13 @@ static void DrawColumnCubesLoopDithered32(
 			if (has_top || has_bottom)
 			{
 				if (ux > Cx)
-					wscale = C_xscale + FixedMul (B_xscale - C_xscale, FixedDiv (ux - Cx, Bx - Cx));
+					wscale = C_xscale + FixedMul(C_wscalestep, ux - Cx);
 				else if (ux > Dx)
-					wscale = D_xscale + FixedMul (C_xscale - D_xscale, FixedDiv (ux - Dx, Cx - Dx));
+					wscale = D_xscale + FixedMul(D_wscalestep, ux - Dx);
 				else
-					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
+					wscale = A_xscale + FixedMul(A_wscalestep, ux - Ax);
 
-				// [Nugget] Square pixels
-				if (ADJUST_ASPECT())
-				{ wscale *= aspect_v_factor; }
+				wscale = FixedMul(wscale, scale_mult);
 			}
 
 			if (has_top)
@@ -1833,10 +1912,11 @@ static void (*DrawColumnBoundedLoop)(
 	const fixed_t backscale,
 	const fixed_t midscale,
 	const fixed_t imidscale,
+	const fixed_t gzt,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) = NULL;
 
@@ -1895,10 +1975,11 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 	fixed_t const Dy = ty[idx];
 
-	const fixed_t A_xscale = FixedDiv(projection, Ay),
-	              B_xscale = FixedDiv(projection, By),
-	              C_xscale = FixedDiv(projection, Cy),
-	              D_xscale = FixedDiv(projection, Dy);
+	const fixed_t
+		A_xscale = FixedDiv(projection, Ay),
+		B_xscale = FixedDiv(projection, By),
+		C_xscale = FixedDiv(projection, Cy),
+		D_xscale = FixedDiv(projection, Dy);
 
 	Ax = centerxfrac + FixedMul (Ax, A_xscale);
 	Bx = centerxfrac + FixedMul (Bx, B_xscale);
@@ -1914,9 +1995,15 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 		backscale *= aspect_v_factor;
 	}
 
-	const fixed_t
-		 midscale = ((int64_t) frontscale + backscale) / 2,
-		imidscale = FixedDiv(FRACUNIT, midscale);
+	const fixed_t midscale = ((int64_t) frontscale + backscale) / 2;
+
+	frontscale = FixedMul(frontscale, vv->scale_mult);
+	backscale  = FixedMul(backscale,  vv->scale_mult);
+
+	const fixed_t imidscale =
+		FixedDiv(FRACUNIT, ((int64_t) frontscale + backscale) / 2);
+
+	const fixed_t gzt = FixedDiv(spr->gzt - viewz, vv->scale_mult);
 
 	static const byte A_faces[9] = { F_BACK, F_BACK, F_RIGHT, F_LEFT, 0, F_RIGHT, F_LEFT,  F_FRONT, F_FRONT };
 	static const byte B_faces[9] = { F_LEFT,      0, F_BACK,       0, 0,       0, F_FRONT,       0, F_RIGHT };
@@ -1925,9 +2012,11 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 	const boolean shadow = ((spr->mobjflags & MF_SHADOW) != 0);
 
-	fixed_t ux = ((Ax - 1) | FRACMASK) + 1;
+	int uxi  = FixedToInt(Ax + FRACMASK);
+	int uxi2 = FixedToInt(MAX(Cx, Bx));
 
-	const fixed_t ux2 = MAX(Cx, Bx);
+	uxi  = MAX(uxi,  spr->x1);
+	uxi2 = MIN(uxi2, spr->x2) + 1;
 
 	// [Nugget] Thing lighting, radial fog, dithered lighting /-----------------
 
@@ -1939,8 +2028,8 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 
 		if (STRICTMODE(thing_lighting_mode) == THINGLIGHTING_PERCOLUMN)
 		{
-			const fixed_t xofs = ((x << FRACBITS) + FRACUNIT/2) - v->x_pivot,
-			              yofs = ((y << FRACBITS) + FRACUNIT/2) - v->y_pivot;
+			const fixed_t xofs = FixedMul(((x << FRACBITS) + FRACUNIT/2) - v->x_pivot, vv->scale_mult),
+			              yofs = FixedMul(((y << FRACBITS) + FRACUNIT/2) - v->y_pivot, vv->scale_mult);
 
 			const int fineangle = (vv->angle + ANG90) >> ANGLETOFINESHIFT;
 
@@ -2015,10 +2104,11 @@ static void VX_DrawColumnBounded(vissprite_t *const spr, const int x, const int 
 		backscale,
 		midscale,
 		imidscale,
+		gzt,
 		visible_h_faces,
 		shadow,
-		ux,
-		ux2,
+		uxi,
+		uxi2,
 		do_voxel_radial_fog
 	);
 }
@@ -2032,14 +2122,15 @@ static void DrawColumnBoundedLoop8(
 	const fixed_t backscale,
 	const fixed_t midscale,
 	const fixed_t imidscale,
+	const fixed_t gzt,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx;
+	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps[spr->tint] : fullcolormap;
@@ -2049,17 +2140,8 @@ static void DrawColumnBoundedLoop8(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2078,7 +2160,7 @@ static void DrawColumnBoundedLoop8(
 			len  = *slab++;
 			face = *slab++;
 
-			const fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			const fixed_t top_z = gzt - (top << FRACBITS);
 
 			const byte visible_v_face = (top_z < 0)                       ? F_TOP
 			                          : (top_z > ((int) len << FRACBITS)) ? F_BOTTOM
@@ -2106,13 +2188,12 @@ static void DrawColumnBoundedLoop8(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			for (; uy <= uy2;  uy += FRACUNIT, dest2 += linesize)
@@ -2139,14 +2220,15 @@ static void DrawColumnBoundedLoop32(
 	const fixed_t backscale,
 	const fixed_t midscale,
 	const fixed_t imidscale,
+	const fixed_t gzt,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx;
+	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable32_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps32[spr->tint] : fullcolormap32;
@@ -2156,17 +2238,8 @@ static void DrawColumnBoundedLoop32(
 	colormap[0] = thiscolormap + spr->colormap[0];
 	colormap[1] = thiscolormap + spr->colormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2185,7 +2258,7 @@ static void DrawColumnBoundedLoop32(
 			len  = *slab++;
 			face = *slab++;
 
-			const fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			const fixed_t top_z = gzt - (top << FRACBITS);
 
 			const byte visible_v_face = (top_z < 0)                       ? F_TOP
 			                          : (top_z > ((int) len << FRACBITS)) ? F_BOTTOM
@@ -2213,13 +2286,12 @@ static void DrawColumnBoundedLoop32(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel32_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			for (; uy <= uy2;  uy += FRACUNIT, dest2 += linesize)
@@ -2248,14 +2320,15 @@ static void DrawColumnBoundedLoopDithered8(
 	const fixed_t backscale,
 	const fixed_t midscale,
 	const fixed_t imidscale,
+	const fixed_t gzt,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx;
+	pixel_t *dest = I_VideoBuffer + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps[spr->tint] : fullcolormap;
@@ -2267,17 +2340,8 @@ static void DrawColumnBoundedLoopDithered8(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2308,7 +2372,7 @@ static void DrawColumnBoundedLoopDithered8(
 			len  = *slab++;
 			face = *slab++;
 
-			const fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			const fixed_t top_z = gzt - (top << FRACBITS);
 
 			const byte visible_v_face = (top_z < 0)                       ? F_TOP
 			                          : (top_z > ((int) len << FRACBITS)) ? F_BOTTOM
@@ -2336,13 +2400,12 @@ static void DrawColumnBoundedLoopDithered8(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			byte dx = (uy >> FRACBITS) & DITHER_PATTERN_WIDTH_MASK;
@@ -2372,14 +2435,15 @@ static void DrawColumnBoundedLoopDithered32(
 	const fixed_t backscale,
 	const fixed_t midscale,
 	const fixed_t imidscale,
+	const fixed_t gzt,
 	const byte visible_h_faces,
 	const boolean shadow,
-	fixed_t ux,
-	const fixed_t ux2,
+	int uxi,
+	const int uxi2,
 	const boolean do_voxel_radial_fog
 ) {
 	const int linesize = video.pitch;
-	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx;
+	pixel32_t *dest = I_VideoBuffer32 + viewwindowy * linesize + viewwindowx + uxi;
 
 	const lighttable32_t *thiscolormap =
 		(spr->tint >= 0) ? colormaps32[spr->tint] : fullcolormap32;
@@ -2391,17 +2455,8 @@ static void DrawColumnBoundedLoopDithered32(
 	colormap[1][0] = thiscolormap + spr->nextcolormap[0];
 	colormap[1][1] = thiscolormap + spr->nextcolormap[1];
 
-	const fixed_t x1 =  spr->x1      << FRACBITS,
-	              x2 = (spr->x2 + 1) << FRACBITS;
-
-	int uxi = ux >> FRACBITS;
-	dest += uxi;
-
-	for (; ux < ux2;  ux += FRACUNIT, uxi++, dest++)
+	for (; uxi < uxi2;  uxi++, dest++)
 	{
-		if (ux >= x2) break;
-		if (ux <  x1) continue;
-
 		const fixed_t clip_y1 =  ((int) mceilingclip[uxi] + 1) << FRACBITS,
 		              clip_y2 = (((int) mfloorclip  [uxi]    ) << FRACBITS) - 1;
 
@@ -2432,7 +2487,7 @@ static void DrawColumnBoundedLoopDithered32(
 			len  = *slab++;
 			face = *slab++;
 
-			const fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			const fixed_t top_z = gzt - (top << FRACBITS);
 
 			const byte visible_v_face = (top_z < 0)                       ? F_TOP
 			                          : (top_z > ((int) len << FRACBITS)) ? F_BOTTOM
@@ -2460,13 +2515,12 @@ static void DrawColumnBoundedLoopDithered32(
 				dc_yl = uy1 >> FRACBITS;
 				dc_yh = uy2 >> FRACBITS;
 
-				if (dc_yl <= dc_yh)
-					R_DrawFuzzColumn ();
+				R_DrawFuzzColumn ();
 
 				continue;
 			}
 
-			fixed_t uy = ((uy1 - 1) | FRACMASK) + 1;
+			fixed_t uy = (uy1 + FRACMASK) & ~FRACMASK;
 			pixel32_t *dest2 = dest + (uy >> FRACBITS) * linesize;
 
 			byte dx = (uy >> FRACBITS) & DITHER_PATTERN_WIDTH_MASK;
@@ -2617,6 +2671,12 @@ void VX_DrawVoxel (vissprite_t * spr)
 	fixed_t delta_x = viewx - spr->gx;
 	fixed_t delta_y = viewy - spr->gy;
 
+	if (vv->scale_mult != FRACUNIT)
+	{
+		delta_x = FixedDiv(delta_x, vv->scale_mult);
+		delta_y = FixedDiv(delta_y, vv->scale_mult);
+	}
+
 	vx_eye_x = v->x_pivot + FixedMul (delta_x, c) + FixedMul (delta_y, s);
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);
 
@@ -2687,5 +2747,13 @@ boolean VX_ProjectWeaponVoxel(const pspdef_t *const psp,
   // Thing lighting: use the player's radius
   thing.radius = playermo->radius;
 
-  return VX_ProjectVoxel(&thing, lightlevel_override);
+  const fixed_t
+    tr_x = thing.x - viewx,
+    tr_y = thing.y - viewy;
+
+  return
+    VX_ProjectVoxel(
+      &thing, lightlevel_override,
+      thing.x, thing.y, thing.z, thing.angle, tr_x, tr_y
+    );
 }
