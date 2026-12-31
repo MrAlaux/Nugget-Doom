@@ -3474,14 +3474,17 @@ static void AM_drawTriangles(void)
     {
       const sstriangle_t *const triangle = sstriangles[i] + j;
 
-      const fixed_t
-        xmin = triangle->xmin >> FRACTOMAPBITS,
-        xmax = triangle->xmax >> FRACTOMAPBITS,
-        ymin = triangle->ymin >> FRACTOMAPBITS,
-        ymax = triangle->ymax >> FRACTOMAPBITS;
+      if (!automaprotate)
+      {
+        const fixed_t
+          xmin = triangle->xmin >> FRACTOMAPBITS,
+          xmax = triangle->xmax >> FRACTOMAPBITS,
+          ymin = triangle->ymin >> FRACTOMAPBITS,
+          ymax = triangle->ymax >> FRACTOMAPBITS;
 
-      if ((xmax < m_x || m_x2 < xmin) || (ymax < m_y || m_y2 < ymin))
-      { continue; }
+        if ((xmax < m_x || m_x2 < xmin) || (ymax < m_y || m_y2 < ymin))
+        { continue; }
+      }
 
       DrawTriangle(triangle, flat, lightlevel, tint);
     }
@@ -3501,12 +3504,6 @@ static void DrawTriangle(
   const int lightlevel,
   const int tint
 ) {
-  if (++colorcounter >= 63) colorcounter = 1;
-
-  const lighttable32_t *const colormap =
-    ((tint >= 0) ? colormaps32[tint] : fullcolormap32)
-    + zlightoffset[lightlevel][texmap_maxlightz];
-
   const trivertex_t *const vertices = triangle->v;
 
   mpoint_t amvs[3] = {
@@ -3529,6 +3526,24 @@ static void DrawTriangle(
     my = CYMTOF(amvs[1].y),
     bx = CXMTOF(amvs[2].x),
     by = CYMTOF(amvs[2].y);
+
+  if (automaprotate)
+  {
+    const int
+      xmin = MIN(tx, MIN(mx, bx)),
+      xmax = MAX(tx, MAX(mx, bx)),
+      ymin = MIN(ty, MIN(my, by)),
+      ymax = MAX(ty, MAX(my, by));
+
+    if ((xmax < f_x || f_x2 <= xmin) || (ymax < f_y || f_y2 <= ymin))
+    { return; }
+  }
+
+  if (++colorcounter >= 63) colorcounter = 1;
+
+  const lighttable32_t *const colormap =
+    ((tint >= 0) ? colormaps32[tint] : fullcolormap32)
+    + zlightoffset[lightlevel][texmap_maxlightz];
 
   const int
     dxtb = bx - tx,
@@ -3599,14 +3614,14 @@ static void DrawTriangleSpan(
 
   int sx = ix1,  sx2 = ix2;
 
-  sx  = MAX(0, sx);
-  sx2 = MIN(video.width-1, sx2);
+  sx  = MAX(f_x, sx);
+  sx2 = MIN(f_x2, sx2);
 
-  if (video.width <= sx || sx2 < 0) { return; }
+  if (sx2 < f_x || f_x2 <= sx) { return; }
 
   int const sy = y;
 
-  if (sy < 0 || video.height <= sy) { return; }
+  if (sy < f_y || f_y2 <= sy) { return; }
 
   static const fixed_t FLAT_MASK = (64 * FRACUNIT) - 1;
 
