@@ -3501,7 +3501,7 @@ static void DrawTriangle(
   const int lightlevel,
   const int tint
 ) {
-  if (++colorcounter >= 7) colorcounter = 1;
+  if (++colorcounter >= 63) colorcounter = 1;
 
   const lighttable32_t *const colormap =
     ((tint >= 0) ? colormaps32[tint] : fullcolormap32)
@@ -3619,9 +3619,12 @@ static void DrawTriangleSpan(
   if (automapoverlay == AM_OVERLAY_ON)
   {
     const pixel32_t color =
-      ((colorcounter & 4) ? 0xFF0000 : 0)
-    | ((colorcounter & 2) ? 0x00FF00 : 0)
-    | ((colorcounter & 1) ? 0x0000FF : 0);
+      ((colorcounter & 32) ? 0x800000 : 0)
+    | ((colorcounter & 16) ? 0x7F0000 : 0)
+    | ((colorcounter &  8) ? 0x008000 : 0)
+    | ((colorcounter &  4) ? 0x007F00 : 0)
+    | ((colorcounter &  2) ? 0x000080 : 0)
+    | ((colorcounter &  1) ? 0x00007F : 0);
 
     while (count--)
     {
