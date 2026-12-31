@@ -3471,7 +3471,20 @@ static void AM_drawTriangles(void)
     const size_t num_triangles = array_size(sstriangles[i]);
 
     for (int j = 0;  j < num_triangles;  j++)
-    { DrawTriangle(sstriangles[i] + j, flat, lightlevel, tint); }
+    {
+      const sstriangle_t *const triangle = sstriangles[i] + j;
+
+      const fixed_t
+        xmin = triangle->xmin >> FRACTOMAPBITS,
+        xmax = triangle->xmax >> FRACTOMAPBITS,
+        ymin = triangle->ymin >> FRACTOMAPBITS,
+        ymax = triangle->ymax >> FRACTOMAPBITS;
+
+      if ((xmax < m_x || m_x2 < xmin) || (ymax < m_y || m_y2 < ymin))
+      { continue; }
+
+      DrawTriangle(triangle, flat, lightlevel, tint);
+    }
   }
 }
 

@@ -75,6 +75,7 @@ typedef struct trivertex_s
 typedef struct sstriangle_s
 {
   trivertex_t v[3];
+  fixed_t xmin, xmax, ymin, ymax;
 } sstriangle_t;
 
 extern sstriangle_t **sstriangles;

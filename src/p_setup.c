@@ -1183,12 +1183,7 @@ void P_InitSubsectorTriangles(void)
     static trivertex2_t *vertices = NULL;
     array_clear(vertices);
 
-    // Bounding box of the triangle
-    fixed_t
-      xmin = INT_MAX,
-      xmax = INT_MIN,
-      ymin = INT_MAX,
-      ymax = INT_MIN;
+    fixed_t ss_xmin = INT_MAX;
 
     for (int j = 0;  j < ss->numlines;  j++)
     {
@@ -1229,10 +1224,7 @@ void P_InitSubsectorTriangles(void)
 
         array_push(vertices, trivertex);
 
-        xmin = MIN(xmin, vx);
-        xmax = MAX(xmax, vx);
-        ymin = MIN(ymin, vy);
-        ymax = MAX(ymax, vy);
+        ss_xmin = MIN(ss_xmin, vx);
       }
     }
 
@@ -1277,7 +1269,7 @@ void P_InitSubsectorTriangles(void)
         trivertex2_t *const vertex = &vertices[j];
 
         // `R_PointToAngle2()` returns ANG90-1 if the vertex is right above the pivot
-        vertex->a = (pivot->v.x == vertex->v.x && pivot->v.x <= xmin)
+        vertex->a = (pivot->v.x == vertex->v.x && pivot->v.x <= ss_xmin)
                   ? (pivot->v.y == vertex->v.y)
                     ? 0
                     : ANG90
@@ -1300,7 +1292,13 @@ void P_InitSubsectorTriangles(void)
           continue;
         }
 
-        sstriangle_t triangle = {{ pivot->v, v2->v, v3->v }};
+        sstriangle_t triangle = {
+          { pivot->v, v2->v, v3->v },
+          MIN(pivot->v.x, MIN(v2->v.x, v3->v.x)),
+          MAX(pivot->v.x, MAX(v2->v.x, v3->v.x)),
+          MIN(pivot->v.y, MIN(v2->v.y, v3->v.y)),
+          MAX(pivot->v.y, MAX(v2->v.y, v3->v.y))
+        };
 
         qsort(triangle.v, 3, sizeof(*(triangle.v)), SortTriangleVertices);
 
