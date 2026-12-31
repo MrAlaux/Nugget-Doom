@@ -1132,6 +1132,29 @@ typedef struct trivertex2_s
 sstriangle_t **sstriangles = NULL;
 int num_sstriangles = 0;
 
+static void AddTriVertex(
+  trivertex2_t **const array,
+  fixed_t *const ss_xmin,
+  const fixed_t vx,
+  const fixed_t vy
+) {
+  const size_t size = array_size(*array);
+
+  for (int m = 0;  m < size;  m++)
+  {
+    if ((*array)[m].v.x == vx && (*array)[m].v.y == vy)
+    { return; }
+  }
+
+  trivertex2_t trivertex;
+  trivertex.v.x = vx;
+  trivertex.v.y = vy;
+
+  array_push(*array, trivertex);
+
+  *ss_xmin = MIN(*ss_xmin, vx);
+}
+
 // Sort loose vertices by their angle from the pivot, or by distance to it
 // (the pivot is known to be the bottommost, leftmost vertex of the list);
 // they must be arranged in a circle, counterclockwise
@@ -1161,6 +1184,116 @@ static int SortTriangleVertices(const void *_a, const void *_b)
   return (b->y < a->y) ? -1 : 1;
 }
 
+static void TexmapProcessSubsector(const int ssnum)
+{
+  const subsector_t *const ss = subsectors + ssnum;
+
+  static trivertex2_t *vertices = NULL;
+  array_clear(vertices);
+
+  fixed_t ss_xmin = INT_MAX;
+
+  for (int j = 0;  j < ss->numlines;  j++)
+  {
+    const seg_t *const seg = segs + ss->firstline + j;
+
+    AddTriVertex(&vertices, &ss_xmin, seg->v1->x, seg->v1->y);
+    AddTriVertex(&vertices, &ss_xmin, seg->v2->x, seg->v2->y);
+  }
+
+  sstriangle_t *triangles = NULL;
+
+  const size_t num_trivertices = array_size(vertices);
+
+  if (num_trivertices >= 3)
+  {
+    // Must be the bottommost, leftmost vertex
+    int pivotindex = 0;
+    trivertex2_t *pivot = &vertices[pivotindex];
+
+    for (int j = 1;  j < num_trivertices;  j++)
+    {
+      trivertex2_t *const vertex = &vertices[j];
+
+      if (vertex->v.y < pivot->v.y
+          || (vertex->v.y == pivot->v.y && vertex->v.x < pivot->v.x))
+      {
+        pivotindex = j;
+        pivot = vertex;
+      }
+    }
+
+    // The pivot must be at the beginning of the vertex list
+    if (pivot != &vertices[0])
+    {
+      const trivertex2_t temp = vertices[pivotindex];
+      vertices[pivotindex] = vertices[0];
+      vertices[0] = temp;
+
+      pivot = &vertices[0];
+      pivotindex = 0;
+    }
+
+    pivot->a = 0;
+
+    // Calculate angle from pivot to each other vertex
+    for (int j = 1;  j < num_trivertices;  j++)
+    {
+      trivertex2_t *const vertex = &vertices[j];
+
+      // `R_PointToAngle2()` returns ANG90-1 if the vertex is right above the pivot
+      vertex->a = (pivot->v.x == vertex->v.x && pivot->v.x <= ss_xmin)
+                ? (pivot->v.y == vertex->v.y)
+                  ? 0
+                  : ANG90
+                : R_PointToAngle2(pivot->v.x, pivot->v.y, vertex->v.x, vertex->v.y);
+    }
+
+    qsort(vertices + 1, num_trivertices - 1, sizeof(*vertices), SortTriVertices);
+
+    // Triangle fanning
+    for (int j = 0;  j < num_trivertices-2;  j++)
+    {
+      // The pivot is v1
+      const trivertex2_t
+        *const v2 = &vertices[j + 1],
+        *const v3 = &vertices[j + 2];
+
+      if (v2->a == v3->a)
+      {
+        // Straight line, reject
+        continue;
+      }
+
+      sstriangle_t triangle = {
+        { pivot->v, v2->v, v3->v },
+        MIN(pivot->v.x, MIN(v2->v.x, v3->v.x)),
+        MAX(pivot->v.x, MAX(v2->v.x, v3->v.x)),
+        MIN(pivot->v.y, MIN(v2->v.y, v3->v.y)),
+        MAX(pivot->v.y, MAX(v2->v.y, v3->v.y))
+      };
+
+      qsort(triangle.v, 3, sizeof(*(triangle.v)), SortTriangleVertices);
+
+      array_push(triangles, triangle);
+    }
+  }
+
+  sstriangles[ssnum] = triangles;
+}
+
+static void TexmapProcessNode(const int bspnum)
+{
+  if (bspnum & NF_SUBSECTOR)
+  {
+    TexmapProcessSubsector((bspnum == -1) ? 0 : bspnum & ~NF_SUBSECTOR);
+    return;
+  }
+
+  TexmapProcessNode(nodes[bspnum].children[0]);
+  TexmapProcessNode(nodes[bspnum].children[1]);
+}
+
 void P_InitSubsectorTriangles(void)
 {
   if (!true) { return; }
@@ -1176,6 +1309,9 @@ void P_InitSubsectorTriangles(void)
     sstriangles = malloc(sizeof(*sstriangles) * num_sstriangles);
   }
 
+  TexmapProcessNode(numnodes - 1);
+
+  /*
   for (int i = 0;  i < numsubsectors;  i++)
   {
     const subsector_t *const ss = subsectors + i;
@@ -1308,6 +1444,7 @@ void P_InitSubsectorTriangles(void)
 
     sstriangles[i] = triangles;
   }
+  */
 }
 
 // [Nugget] -----------------------------------------------------------------/
